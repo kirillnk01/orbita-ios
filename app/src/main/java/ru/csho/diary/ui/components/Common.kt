@@ -426,7 +426,7 @@ fun GradePill(
                 .background(container)
                 .then(
                     if (isNew) {
-                        Modifier.border(BorderStroke(2.dp, scheme.primary), shape)
+                        Modifier.border(BorderStroke(2.dp, Color(0xFFE53935)), shape)
                     } else {
                         Modifier
                     },

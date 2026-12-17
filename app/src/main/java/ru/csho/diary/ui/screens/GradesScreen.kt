@@ -30,8 +30,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -107,6 +111,7 @@ fun GradesScreen(
     val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
     val subjectSort by vm.subjectSort.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
 
     // Новые оценки снимаются только явным действием: нажатием на карточку
     // предмета или кнопкой «Отметить всё прочитанным».
@@ -120,7 +125,7 @@ fun GradesScreen(
 
     val filterOptions = if (decoy) listOf(0 to "Все", 3 to "Хорошие")
     else listOf(0 to "Все", 1 to "Новые", 2 to "Проблемные", 3 to "Хорошие")
-    val sortOptions = listOf(0 to "По новым", 1 to "По названию", 2 to "По дате")
+    val sortOptions = listOf(0 to "По новым", 1 to "По названию")
 
     // В безопасном режиме показываем только хорошие оценки, поэтому из
     // дневника исчезают и предметы, где других отметок нет.
@@ -137,10 +142,6 @@ fun GradesScreen(
     } ?: Long.MIN_VALUE
     val orderedRest: List<SubjectSummary> = when (subjectSort) {
         1 -> restSummaries.sortedBy { it.subject.name.trim().lowercase() }
-        2 -> restSummaries.sortedWith(
-            compareByDescending<SubjectSummary> { lastGradeDay(it) }
-                .thenBy { it.subject.name.trim().lowercase() },
-        )
         else -> restSummaries.sortedWith(
             compareByDescending<SubjectSummary> { it.hasNewGrades }
                 .thenByDescending { lastGradeDay(it) },
@@ -220,6 +221,35 @@ fun GradesScreen(
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { sortMenuOpen = true }) {
+                            Icon(Icons.Rounded.Sort, contentDescription = "Сортировка")
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuOpen,
+                            onDismissRequest = { sortMenuOpen = false },
+                        ) {
+                            sortOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.second) },
+                                    leadingIcon = if (subjectSort == option.first) {
+                                        {
+                                            Icon(
+                                                Icons.Rounded.Check,
+                                                contentDescription = null,
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        vm.setSubjectSort(option.first)
+                                        sortMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                     IconButton(onClick = { navigate("report_card") }) {
                         Icon(Icons.Rounded.Description, contentDescription = "Табель")
                     }
@@ -304,29 +334,6 @@ fun GradesScreen(
                                     colors = gradeChipColors(),
                                     label = { Text(option.second) },
                                 )
-                            }
-                        }
-                    }
-
-                    item(key = "sort") {
-                        Column(modifier = Modifier.padding(horizontal = Spacing.screen)) {
-                            Text(
-                                "Сортировка",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(Spacing.xs))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                                items(sortOptions, key = { it.first }) { option ->
-                                    BouncyFilterChip(
-                                        selected = subjectSort == option.first,
-                                        border = null,
-                                        onClick = { vm.setSubjectSort(option.first) },
-                                        shape = MaterialTheme.shapes.pill,
-                                        colors = gradeChipColors(),
-                                        label = { Text(option.second) },
-                                    )
-                                }
                             }
                         }
                     }

@@ -82,7 +82,6 @@ android {
 
 dependencies {
     val roomCompiler = "androidx.room:room-compiler:2.7.0"
-    add("kspCommonMainMetadata", roomCompiler)
     add("kspAndroid", roomCompiler)
     add("kspIosArm64", roomCompiler)
     add("kspIosSimulatorArm64", roomCompiler)

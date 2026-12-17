@@ -45,10 +45,13 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -408,7 +411,7 @@ private fun MainShell(vm: OrbitaViewModel, account: Account, accounts: List<Acco
                             selected = route == tab.route,
                             onClick = {
                                 nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.startDestinationId) { saveState = true }
+                                    popUpTo("home") { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
@@ -561,6 +564,8 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
         vm.orderedSubjects(settings.subjectSort, settings.pinnedLessons)
     }
     var selectedSubject by remember { mutableStateOf<SubjectWithGrades?>(null) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
+    val sortOptions = listOf(0 to "По новым", 1 to "По названию")
     val hasNew = subjects.any { it.hasNewGrades }
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
@@ -573,30 +578,34 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
+            Box {
+                IconButton(onClick = { sortMenuOpen = true }) {
+                    Icon(Icons.Rounded.Sort, contentDescription = "Сортировка")
+                }
+                DropdownMenu(
+                    expanded = sortMenuOpen,
+                    onDismissRequest = { sortMenuOpen = false },
+                ) {
+                    sortOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.second) },
+                            leadingIcon = if (settings.subjectSort == option.first) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                vm.update { setSubjectSort(option.first) }
+                                sortMenuOpen = false
+                            },
+                        )
+                    }
+                }
+            }
             if (hasNew) {
                 TextButton(onClick = { vm.markAllSeen() }) {
                     Text("Отметить всё прочитанным")
                 }
-            }
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            item {
-                Text(
-                    "Сортировка",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            items(listOf(0 to "По новым", 1 to "По названию", 2 to "По дате")) { option ->
-                FilterChip(
-                    selected = settings.subjectSort == option.first,
-                    onClick = { vm.update { setSubjectSort(option.first) } },
-                    label = { Text(option.second) },
-                )
             }
         }
         if (subjects.isEmpty()) {
@@ -679,7 +688,7 @@ private fun SubjectCard(
             .clip(shape)
             .background(scheme.surfaceContainerLow)
             .then(
-                if (item.hasNewGrades) Modifier.border(2.dp, scheme.primary, shape) else Modifier,
+                if (item.hasNewGrades) Modifier.border(2.dp, scheme.error, shape) else Modifier,
             )
             .clickable(onClick = onClick)
             .padding(16.dp),
@@ -700,17 +709,6 @@ private fun SubjectCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
-                if (item.newGradesCount > 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Surface(color = scheme.primary, contentColor = scheme.onPrimary, shape = CircleShape) {
-                        Text(
-                            "Новые: ${item.newGradesCount}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -736,25 +734,6 @@ private fun SubjectCard(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(displayed) { _, grade ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier.height(21.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (grade.isNew) {
-                            Surface(
-                                color = scheme.primary,
-                                contentColor = scheme.onPrimary,
-                                shape = CircleShape,
-                            ) {
-                                Text(
-                                    "НОВАЯ",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                )
-                            }
-                        }
-                    }
                     GradePill(grade)
                     Text(grade.date.take(5), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
@@ -781,7 +760,7 @@ private fun GradePill(grade: Grade) {
             .size(48.dp)
             .clip(shape)
             .background(bg)
-            .then(if (grade.isNew) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
+            .then(if (grade.isNew) Modifier.border(2.dp, Color(0xFFE53935), shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(grade.value.toString(), color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -972,7 +951,7 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
             }
             Text("Сортировка предметов", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf(0 to "Новые оценки", 1 to "По названию", 2 to "По дате")) { option ->
+                items(listOf(0 to "Новые оценки", 1 to "По названию")) { option ->
                     FilterChip(
                         selected = settings.subjectSort == option.first,
                         onClick = { vm.update { setSubjectSort(option.first) } },

@@ -201,7 +201,7 @@ data class AppSettings(
     val navStyle: Int = 0,
     /** Форма плашек оценок: 0 — круг, 1 — скруглённый квадрат, 2 — «печенька». */
     val gradeShape: Int = 2,
-    /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию, 2 — по дате. */
+    /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию. */
     val subjectSort: Int = 0,
     /** Масштаб интерфейса: 0 — мелкий, 1 — обычный, 2 — крупный. */
     val uiScale: Int = 1,
@@ -307,7 +307,7 @@ data class SyncResult(
     val success: Boolean,
     val offline: Boolean,
     val message: String,
-    val timestamp: Long = System.currentTimeMillis(),
+    val timestamp: Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
 )
 
 data class LoginOutcome(
@@ -331,7 +331,7 @@ data class DiagnosticReport(
 @Immutable
 data class BackupPayload(
     val version: Int = 1,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds(),
     val accountName: String = "",
     val settings: Map<String, String> = emptyMap(),
     val homeworkStates: List<Map<String, String>> = emptyList(),

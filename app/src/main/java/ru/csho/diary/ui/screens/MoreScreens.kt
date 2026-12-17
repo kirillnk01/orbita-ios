@@ -1046,7 +1046,7 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
 
         SectionHeader(title = "Сортировка предметов")
         ChoiceChips(
-            options = listOf(0 to "Новые оценки", 1 to "По названию", 2 to "По дате"),
+            options = listOf(0 to "Новые оценки", 1 to "По названию"),
             selected = settings.subjectSort,
             onSelect = { value -> vm.update { it.setSubjectSort(value) } },
         )

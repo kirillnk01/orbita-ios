@@ -329,10 +329,6 @@ class OrbitaViewModel : ViewModel() {
         } ?: Int.MIN_VALUE
         val sortedRest = when (subjectSort) {
             1 -> rest.sortedBy { it.subject.name.trim().lowercase() }
-            2 -> rest.sortedWith(
-                compareByDescending<SubjectWithGrades> { lastGradeDay(it) }
-                    .thenBy { it.subject.name.trim().lowercase() },
-            )
             else -> rest.sortedWith(
                 compareByDescending<SubjectWithGrades> { it.hasNewGrades }
                     .thenByDescending { lastGradeDay(it) },

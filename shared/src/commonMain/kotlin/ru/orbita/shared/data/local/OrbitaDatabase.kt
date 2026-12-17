@@ -43,4 +43,6 @@ abstract class OrbitaDatabase : RoomDatabase() {
     abstract fun archiveDao(): ArchiveDao
 }
 
-expect object OrbitaDatabaseConstructor : RoomDatabaseConstructor<OrbitaDatabase>
+expect object OrbitaDatabaseConstructor : RoomDatabaseConstructor<OrbitaDatabase> {
+    override fun initialize(): OrbitaDatabase
+}

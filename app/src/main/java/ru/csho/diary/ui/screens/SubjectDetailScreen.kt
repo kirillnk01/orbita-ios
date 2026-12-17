@@ -439,14 +439,14 @@ private fun GradeDetailRow(
             .clip(shape)
             .background(
                 if (grade.isNew) {
-                    scheme.primaryContainer.copy(alpha = 0.45f)
+                    scheme.errorContainer.copy(alpha = 0.25f)
                 } else {
                     scheme.surfaceContainer
                 },
             )
             .then(
                 if (grade.isNew) {
-                    Modifier.border(BorderStroke(2.dp, scheme.primary), shape)
+                    Modifier.border(BorderStroke(2.dp, Color(0xFFE53935)), shape)
                 } else {
                     Modifier
                 },
@@ -473,21 +473,6 @@ private fun GradeDetailRow(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        if (grade.isNew) {
-            Spacer(Modifier.width(Spacing.s))
-            Surface(
-                color = scheme.primary,
-                contentColor = scheme.onPrimary,
-                shape = MaterialTheme.shapes.pill,
-            ) {
-                Text(
-                    "НОВАЯ",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
         }
     }
 }
