@@ -102,12 +102,7 @@ private var retainedPhotoDelegate: Any? = null
 private fun documentsDir(): String {
     val dir = (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String)
         ?: NSTemporaryDirectory()
-    NSFileManager.defaultManager.createDirectoryAtPath(
-        path = dir,
-        withIntermediateDirectories = true,
-        attributes = null,
-        error = null,
-    )
+    NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
     return dir
 }
 
@@ -127,9 +122,11 @@ private fun NSData.toByteArray(): ByteArray {
 
 private fun topViewController(): UIViewController? {
     val app = UIApplication.sharedApplication
-    val windows = app.windows.filterIsInstance<UIWindow>()
-    var controller = windows.firstOrNull { it.isKeyWindow() }?.rootViewController
-        ?: windows.firstOrNull()?.rootViewController
+    var controller = app.keyWindow?.rootViewController
+    if (controller == null) {
+        val windows = app.windows.filterIsInstance<UIWindow>()
+        controller = windows.firstOrNull()?.rootViewController
+    }
     while (controller?.presentedViewController != null) {
         controller = controller.presentedViewController
     }
@@ -151,11 +148,7 @@ actual fun openExternalUrl(url: String) {
     runCatching {
         val nsUrl = NSURL(string = url) ?: return
         dispatch_async(dispatch_get_main_queue()) {
-            UIApplication.sharedApplication.openURL(
-                url = nsUrl,
-                options = emptyMap<Any?, Any>(),
-                completionHandler = null,
-            )
+            UIApplication.sharedApplication.openURL(nsUrl, emptyMap<Any?, Any>(), null)
         }
     }
 }
@@ -178,7 +171,7 @@ actual fun renderReportCardPng(lines: List<String>): ByteArray {
         } else {
             mapOf(NSFontAttributeName to bodyFont, NSForegroundColorAttributeName to bodyColor)
         }
-        val text = NSAttributedString(string = line.take(52), attributes = attrs)
+        val text = NSAttributedString(line.take(52), attrs)
         text.drawAtPoint(CGPointMake(48.0, y))
         y += lineHeight
     }
@@ -192,7 +185,7 @@ actual class NotificationsService {
     actual fun ensureChannels() {
         runCatching {
             UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions(
-                options = UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
+                UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
             ) { _, _ -> }
         }
     }
@@ -205,15 +198,8 @@ actual class NotificationsService {
             content.title = title
             content.body = text
             content.sound = UNNotificationSound.defaultSound
-            val request = UNNotificationRequest.requestWithIdentifier(
-                identifier = "grade-$id",
-                content = content,
-                trigger = null,
-            )
-            UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(
-                request = request,
-                withCompletionHandler = null,
-            )
+            val request = UNNotificationRequest.requestWithIdentifier("grade-$id", content, null)
+            UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(request, null)
         }
     }
 
@@ -229,18 +215,11 @@ actual class NotificationsService {
             content.body = text
             content.sound = UNNotificationSound.defaultSound
             val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
-                timeInterval = delaySeconds.toDouble().coerceAtLeast(1.0),
-                repeats = false,
+                delaySeconds.toDouble().coerceAtLeast(1.0),
+                false,
             )
-            val request = UNNotificationRequest.requestWithIdentifier(
-                identifier = "reminder-$id",
-                content = content,
-                trigger = trigger,
-            )
-            UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(
-                request = request,
-                withCompletionHandler = null,
-            )
+            val request = UNNotificationRequest.requestWithIdentifier("reminder-$id", content, trigger)
+            UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(request, null)
         }
     }
 }
@@ -248,27 +227,21 @@ actual class NotificationsService {
 actual class BiometricService {
     actual fun isAvailable(): Boolean = runCatching {
         val context = LAContext()
-        context.canEvaluatePolicy(
-            policy = LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics,
-            error = null,
-        )
+        context.canEvaluatePolicy(LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
     }.getOrDefault(false)
 
     actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) {
         val context = LAContext()
         val available = runCatching {
-            context.canEvaluatePolicy(
-                policy = LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics,
-                error = null,
-            )
+            context.canEvaluatePolicy(LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
         }.getOrDefault(false)
         if (!available) {
             onResult(false)
             return
         }
         context.evaluatePolicy(
-            policy = LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics,
-            localizedReason = reason,
+            LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics,
+            reason,
         ) { success, _ ->
             dispatch_async(dispatch_get_main_queue()) { onResult(success) }
         }
@@ -303,12 +276,9 @@ private class DocumentPickerDelegate(
 actual class FileService {
     actual fun shareFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean = runCatching {
         val path = "${NSTemporaryDirectory()}/$fileName"
-        bytes.toNSData().writeToFile(path, atomically = true)
+        bytes.toNSData().writeToFile(path, true)
         val url = NSURL.fileURLWithPath(path)
-        val activity = UIActivityViewController(
-            activityItems = listOf(url),
-            applicationActivities = null,
-        )
+        val activity = UIActivityViewController(listOf(url), null)
         dispatch_async(dispatch_get_main_queue()) {
             val vc = topViewController() ?: return@dispatch_async
             val sourceView = vc.view ?: return@dispatch_async
@@ -339,13 +309,8 @@ actual class FileService {
 
     actual fun saveFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean = runCatching {
         val dir = "${documentsDir()}/${AppConfig.BACKUP_FOLDER}"
-        NSFileManager.defaultManager.createDirectoryAtPath(
-            path = dir,
-            withIntermediateDirectories = true,
-            attributes = null,
-            error = null,
-        )
-        bytes.toNSData().writeToFile("$dir/$fileName", atomically = true)
+        NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
+        bytes.toNSData().writeToFile("$dir/$fileName", true)
     }.getOrDefault(false)
 }
 
@@ -410,7 +375,7 @@ actual class BackgroundRefreshService {
 
     actual fun schedule() {
         runCatching {
-            val request = BGAppRefreshTaskRequest(identifier = BG_REFRESH_ID)
+            val request = BGAppRefreshTaskRequest(BG_REFRESH_ID)
             request.earliestBeginDate = NSDate.dateWithTimeIntervalSinceNow(15.0 * 60.0)
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
         }
@@ -602,12 +567,12 @@ actual fun PlatformEsiaWebView(
                         (cookie as? NSHTTPCookie)?.let { cookieStore.deleteCookie(it) }
                     }
                     dataStore.removeDataOfTypes(
-                        dataTypes = WKWebsiteDataStore.allWebsiteDataTypes(),
-                        modifiedSince = NSDate(timeIntervalSince1970 = 0.0),
+                        WKWebsiteDataStore.allWebsiteDataTypes(),
+                        NSDate(timeIntervalSince1970 = 0.0),
                     ) {
                         dispatch_async(dispatch_get_main_queue()) {
                             val nsUrl = NSURL(string = startUrl) ?: return@dispatch_async
-                            web.loadRequest(NSURLRequest(URL = nsUrl))
+                            web.loadRequest(NSURLRequest(nsUrl))
                         }
                     }
                 }
