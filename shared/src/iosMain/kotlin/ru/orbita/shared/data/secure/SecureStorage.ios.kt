@@ -1,10 +1,12 @@
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package ru.orbita.shared.data.secure
 
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
@@ -71,7 +73,7 @@ private class KeychainSecureStorage : SecureStorage {
             val length = CFDataGetLength(data).toInt()
             val bytes = if (length > 0) {
                 val bytePtr = CFDataGetBytePtr(data)
-                if (bytePtr != null) ByteArray(length) { bytePtr[it].toByte() } else null
+                bytePtr?.reinterpret<ByteVar>()?.readBytes(length)
             } else {
                 ByteArray(0)
             }

@@ -41,6 +41,7 @@ import platform.PhotosUI.*
 import platform.UIKit.*
 import platform.UserNotifications.*
 import platform.WebKit.*
+import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import ru.orbita.shared.core.AppConfig
@@ -180,20 +181,20 @@ actual class NotificationsService {
 actual class BiometricService {
     actual fun isAvailable(): Boolean = runCatching {
         val context = LAContext()
-        context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
+        context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics.toLong(), null)
     }.getOrDefault(false)
 
     actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) {
         val context = LAContext()
         val available = runCatching {
-            context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
+            context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics.toLong(), null)
         }.getOrDefault(false)
         if (!available) {
             onResult(false)
             return
         }
         context.evaluatePolicy(
-            kLAPolicyDeviceOwnerAuthenticationWithBiometrics,
+            kLAPolicyDeviceOwnerAuthenticationWithBiometrics.toLong(),
             reason,
         ) { success, _ ->
             dispatch_async(dispatch_get_main_queue()) { onResult(success) }
