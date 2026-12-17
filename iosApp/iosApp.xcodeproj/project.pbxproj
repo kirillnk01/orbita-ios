@@ -62,10 +62,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = G10000000000000000000002 /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
+				E40000000000000000000004 /* Compile Kotlin Framework */,
 				E20000000000000000000002 /* Sources */,
 				E30000000000000000000003 /* Frameworks */,
 				E10000000000000000000001 /* Resources */,
-				E40000000000000000000004 /* Compile Kotlin Framework */,
 			);
 			buildRules = (
 			);
