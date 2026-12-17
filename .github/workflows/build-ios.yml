@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :shared:linkReleaseFrameworkIosArm64 --no-daemon
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 -Pkotlin.native.toolchain.enabled=false --no-daemon
 
       - name: Build iOS app (unsigned)
         shell: bash

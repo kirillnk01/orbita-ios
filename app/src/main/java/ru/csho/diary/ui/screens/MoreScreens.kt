@@ -1023,6 +1023,13 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             onSelect = { value -> vm.update { it.setFont(value) } },
         )
 
+        SectionHeader(title = "Масштаб")
+        ChoiceChips(
+            options = listOf(0 to "Мелкий", 1 to "Обычный", 2 to "Крупный"),
+            selected = settings.uiScale,
+            onSelect = { value -> vm.update { it.setUiScale(value) } },
+        )
+
         SectionHeader(title = "Форма элементов")
         ChoiceChips(
             options = listOf(0 to "Строгая", 1 to "Мягкая", 2 to "Круглая", 3 to "Пузырь"),

@@ -645,6 +645,17 @@ private fun AppearanceStep(
             )
         }
     }
+    Text("Масштаб", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        listOf(0 to "Мелкий", 1 to "Обычный", 2 to "Крупный").forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = settings.uiScale == value,
+                onClick = { onUpdate { it.setUiScale(value) } },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
     Text("Скругление карточек", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         listOf(0 to "16", 1 to "28", 2 to "40").forEachIndexed { index, (value, label) ->

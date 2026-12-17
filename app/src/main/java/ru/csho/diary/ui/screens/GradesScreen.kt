@@ -194,11 +194,30 @@ fun GradesScreen(
         topBar = {
             LargeTopAppBar(
                 title = {
-                    Text(
-                        "Оценки",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Оценки",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (hasNewGrades) {
+                            TextButton(
+                                onClick = { vm.markSeen() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    "Прочитать",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 },
                 actions = {
                     IconButton(onClick = { navigate("report_card") }) {
@@ -261,21 +280,6 @@ fun GradesScreen(
                         contentPadding = PaddingValues(bottom = Spacing.xxl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.m),
                     ) {
-                    if (hasNewGrades) {
-                        item(key = "mark_all_read") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Spacing.screen),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                TextButton(onClick = { vm.markSeen() }) {
-                                    Text("Отметить всё прочитанным")
-                                }
-                            }
-                        }
-                    }
-
                     item(key = "hero") { GradesHero(state, showPeriodAverages) }
 
                     item(key = "periods") {

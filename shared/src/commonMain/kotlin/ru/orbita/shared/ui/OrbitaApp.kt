@@ -132,7 +132,7 @@ fun OrbitaApp() {
                 ),
         ) {
             when {
-                !settings.onboardingDone -> OnboardingScreen(onDone = vm::completeOnboarding)
+                !settings.onboardingDone -> OnboardingScreen(vm = vm, settings = settings, onDone = vm::completeOnboarding)
                 account == null -> LoginScreen(vm = vm, accepted = privacyAccepted)
                 locked -> LockScreen(vm)
                 showEsia -> EsiaAuthScreen(vm)
@@ -160,11 +160,12 @@ fun OrbitaApp() {
 }
 
 @Composable
-private fun OnboardingScreen(onDone: () -> Unit) {
+private fun OnboardingScreen(vm: OrbitaViewModel, settings: AppSettings, onDone: () -> Unit) {
     var page by remember { mutableStateOf(0) }
     val pages = listOf(
         Triple("Орбита", "Электронный дневник ЦШО в удобном формате: оценки, расписание, домашние задания и итоговый табель.", Icons.Rounded.School),
         Triple("Material You 3", "Гибкие темы, палитры, обои, формы оценок и аккуратные карточки в стиле Material 3 Expressive.", Icons.Rounded.Palette),
+        Triple("Масштаб интерфейса", "Выберите размер элементов: крупный, обычный или мелкий. Настройку можно изменить позже в разделе «Оформление».", Icons.Rounded.Settings),
         Triple("Безопасность", "Вход через Госуслуги, PIN-код, биометрия Face ID / Touch ID и локальное хранение данных на устройстве.", Icons.Rounded.Lock),
     )
     Column(
@@ -189,6 +190,22 @@ private fun OnboardingScreen(onDone: () -> Unit) {
             }
             Text(title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
             Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (page == 2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Мелкий", 1 to "Обычный", 2 to "Крупный").forEach { (scale, label) ->
+                        FilterChip(
+                            selected = settings.uiScale == scale,
+                            onClick = { vm.update { setUiScale(scale) } },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Text(
+                    "Пример размера текста и элементов. Настройку можно изменить позже в разделе «Оформление».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -719,19 +736,23 @@ private fun SubjectCard(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(displayed) { _, grade ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (grade.isNew) {
-                        Surface(
-                            color = scheme.primary,
-                            contentColor = scheme.onPrimary,
-                            shape = CircleShape,
-                            modifier = Modifier.padding(bottom = 3.dp),
-                        ) {
-                            Text(
-                                "НОВАЯ",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                            )
+                    Box(
+                        modifier = Modifier.height(21.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (grade.isNew) {
+                            Surface(
+                                color = scheme.primary,
+                                contentColor = scheme.onPrimary,
+                                shape = CircleShape,
+                            ) {
+                                Text(
+                                    "НОВАЯ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
                         }
                     }
                     GradePill(grade)
@@ -977,6 +998,16 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
                     FilterChip(
                         selected = settings.fontStyle == font,
                         onClick = { vm.update { setFont(font) } },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            Text("Масштаб", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0 to "Мелкий", 1 to "Обычный", 2 to "Крупный").forEach { (scale, label) ->
+                    FilterChip(
+                        selected = settings.uiScale == scale,
+                        onClick = { vm.update { setUiScale(scale) } },
                         label = { Text(label) },
                     )
                 }

@@ -41,6 +41,7 @@ class SettingsRepository(
         val navStyle = intPreferencesKey("nav_style")
         val gradeShape = intPreferencesKey("grade_shape")
         val subjectSort = intPreferencesKey("subject_sort")
+        val uiScale = intPreferencesKey("ui_scale")
         val periodKind = intPreferencesKey("selected_period_type")
         val periodSysGuid = stringPreferencesKey("selected_period_guid")
         val wallpaper = stringPreferencesKey("wallpaper_uri")
@@ -104,6 +105,7 @@ class SettingsRepository(
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
             subjectSort = prefs[Keys.subjectSort] ?: 0,
+            uiScale = prefs[Keys.uiScale] ?: 1,
             periodKind = prefs[Keys.periodKind] ?: 0,
             periodSysGuid = prefs[Keys.periodSysGuid] ?: "",
             wallpaperUri = prefs[Keys.wallpaper] ?: "",
@@ -163,6 +165,7 @@ class SettingsRepository(
     suspend fun setCornerStyle(value: Int) = dataStore.edit { it[Keys.cornerStyle] = value }
     suspend fun setGradeShape(value: Int) = dataStore.edit { it[Keys.gradeShape] = value }
     suspend fun setSubjectSort(value: Int) = dataStore.edit { it[Keys.subjectSort] = value }
+    suspend fun setUiScale(value: Int) = dataStore.edit { it[Keys.uiScale] = value }
     suspend fun setFont(value: Int) = dataStore.edit { it[Keys.fontStyle] = value }
     suspend fun setWallpaper(uri: String, blur: Int = 12, dim: Int = 20) = dataStore.edit {
         it[Keys.wallpaper] = uri

@@ -15,6 +15,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ru.csho.diary.domain.model.AppSettings
@@ -40,6 +42,13 @@ fun cornerDp(style: Int): Dp = when (style) {
     0 -> 16.dp
     2 -> 40.dp
     else -> 28.dp
+}
+
+/** Масштаб интерфейса: 0 — мелкий, 1 — обычный, 2 — крупный. */
+fun uiScaleFactor(style: Int): Float = when (style) {
+    0 -> 0.9f
+    2 -> 1.15f
+    else -> 1.0f
 }
 
 data class WallpaperStyle(
@@ -75,8 +84,11 @@ fun CshoTheme(
     }
 
     val typography = appTypography(settings.fontStyle)
+    val baseDensity = LocalDensity.current
+    val scale = uiScaleFactor(settings.uiScale)
 
     CompositionLocalProvider(
+        LocalDensity provides Density(baseDensity.density * scale, baseDensity.fontScale),
         LocalWallpaper provides WallpaperStyle(
             uri = if (settings.wallpaperUri.isNotBlank()) settings.wallpaperUri else "",
             blur = settings.wallpaperBlur,

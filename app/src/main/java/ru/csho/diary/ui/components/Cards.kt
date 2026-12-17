@@ -71,26 +71,24 @@ fun GradeChangeBadge(
     grade: Grade,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    reserveBadgeSpace: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (grade.isNew) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.pill,
-                modifier = Modifier.padding(bottom = 3.dp),
+        if (reserveBadgeSpace) {
+            // Резервируем место под бейдж для всех оценок, чтобы плашки
+            // стояли на одном уровне и новая оценка не съезжала вниз.
+            Box(
+                modifier = Modifier.height(21.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    "НОВАЯ",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                )
+                if (grade.isNew) NewGradeBadge()
             }
+        } else if (grade.isNew) {
+            NewGradeBadge(modifier = Modifier.padding(bottom = 3.dp))
         }
         if (grade.isDeleted) {
             GradeBadge(
@@ -141,6 +139,23 @@ fun GradeChangeBadge(
                 onClick = onClick,
             )
         }
+    }
+}
+
+@Composable
+private fun NewGradeBadge(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = MaterialTheme.shapes.pill,
+        modifier = modifier,
+    ) {
+        Text(
+            "НОВАЯ",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        )
     }
 }
 
@@ -453,6 +468,7 @@ fun SubjectCard(
                         GradeChangeBadge(
                             grade = grade,
                             compact = false,
+                            reserveBadgeSpace = true,
                             onClick = onGradeClick?.let { click -> { click(grade) } },
                         )
                         Spacer(Modifier.height(3.dp))
