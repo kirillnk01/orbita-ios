@@ -33,6 +33,7 @@ class SettingsRepository(private val context: Context) {
         val cornerStyle = intPreferencesKey("corner_style")
         val navStyle = intPreferencesKey("nav_style")
         val gradeShape = intPreferencesKey("grade_shape")
+        val subjectSort = intPreferencesKey("subject_sort")
         val periodKind = intPreferencesKey("selected_period_type")
         val periodSysGuid = stringPreferencesKey("selected_period_guid")
         val wallpaper = stringPreferencesKey("wallpaper_uri")
@@ -105,6 +106,7 @@ class SettingsRepository(private val context: Context) {
             cornerStyle = prefs[Keys.cornerStyle] ?: 2,
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
+            subjectSort = prefs[Keys.subjectSort] ?: 0,
             periodKind = prefs[Keys.periodKind] ?: 0,
             periodSysGuid = prefs[Keys.periodSysGuid] ?: "",
             wallpaperUri = prefs[Keys.wallpaper] ?: "",
@@ -173,6 +175,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCorners(value: Int) = edit { it[Keys.cornerStyle] = value }
     suspend fun setNavStyle(value: Int) = edit { it[Keys.navStyle] = value }
     suspend fun setGradeShape(value: Int) = edit { it[Keys.gradeShape] = value }
+    suspend fun setSubjectSort(value: Int) = edit { it[Keys.subjectSort] = value }
     suspend fun setShowPeriodAverages(value: Boolean) =
         edit { it[Keys.showPeriodAverages] = value }
 

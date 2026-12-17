@@ -248,6 +248,15 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .map { it.pinnedLessons }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию, 2 — по дате. */
+    val subjectSort: StateFlow<Int> = graph.settings.settings
+        .map { it.subjectSort }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun setSubjectSort(value: Int) {
+        viewModelScope.launch { graph.settings.setSubjectSort(value) }
+    }
+
     /** Закрепить/открепить предмет на экране оценок. */
     fun togglePinnedKey(key: String) {
         if (key.isBlank()) return

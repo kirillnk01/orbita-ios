@@ -105,6 +105,7 @@ fun GradesScreen(
     val online by vm.online.collectAsStateWithLifecycle()
     val periodLoading by vm.periodLoading.collectAsStateWithLifecycle()
     val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
+    val subjectSort by vm.subjectSort.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
 
     // Новые оценки снимаются только явным действием: нажатием на карточку
@@ -119,24 +120,33 @@ fun GradesScreen(
 
     val filterOptions = if (decoy) listOf(0 to "Все", 3 to "Хорошие")
     else listOf(0 to "Все", 1 to "Новые", 2 to "Проблемные", 3 to "Хорошие")
+    val sortOptions = listOf(0 to "По новым", 1 to "По названию", 2 to "По дате")
 
     // В безопасном режиме показываем только хорошие оценки, поэтому из
     // дневника исчезают и предметы, где других отметок нет.
-    val baseOrderedSummaries: List<SubjectSummary> = ru.csho.diary.domain.PinnedLessons.orderFirst(
-        items = state.summaries,
-        csv = pinnedCsv,
-        keyOf = { "g:" + it.subject.subjectGuid },
-    )
-    // Предметы с новыми оценками всегда наверху. Внутри групп — по дате
-    // последней оценки (свежие выше), порядок закрепления сохраняется.
-    val orderedSummaries: List<SubjectSummary> = baseOrderedSummaries.sortedWith(
-        compareByDescending<SubjectSummary> { it.hasNewGrades }
-            .thenByDescending { summary ->
-                summary.grades.maxOfOrNull {
-                    DateTools.parseDate(it.date)?.toEpochDay() ?: Long.MIN_VALUE
-                } ?: Long.MIN_VALUE
-            },
-    )
+    // Закреплённые предметы всегда идут первыми в порядке закрепления,
+    // независимо от выбранной сортировки. Остальные сортируются по настройке.
+    val pinnedKeys = ru.csho.diary.domain.PinnedLessons.parse(pinnedCsv)
+    val summariesByKey = state.summaries.associateBy { "g:" + it.subject.subjectGuid }
+    val pinnedSummaries = pinnedKeys.mapNotNull { summariesByKey[it] }
+    val restSummaries = state.summaries.filterNot { summary ->
+        pinnedKeys.contains("g:" + summary.subject.subjectGuid)
+    }
+    fun lastGradeDay(summary: SubjectSummary): Long = summary.grades.maxOfOrNull {
+        DateTools.parseDate(it.date)?.toEpochDay() ?: Long.MIN_VALUE
+    } ?: Long.MIN_VALUE
+    val orderedRest: List<SubjectSummary> = when (subjectSort) {
+        1 -> restSummaries.sortedBy { it.subject.name.trim().lowercase() }
+        2 -> restSummaries.sortedWith(
+            compareByDescending<SubjectSummary> { lastGradeDay(it) }
+                .thenBy { it.subject.name.trim().lowercase() },
+        )
+        else -> restSummaries.sortedWith(
+            compareByDescending<SubjectSummary> { it.hasNewGrades }
+                .thenByDescending { lastGradeDay(it) },
+        )
+    }
+    val orderedSummaries: List<SubjectSummary> = pinnedSummaries + orderedRest
     val hasNewGrades = orderedSummaries.any { it.hasNewGrades }
     val summaries: List<SubjectSummary> = if (!decoy) {
         orderedSummaries
@@ -290,6 +300,29 @@ fun GradesScreen(
                                     colors = gradeChipColors(),
                                     label = { Text(option.second) },
                                 )
+                            }
+                        }
+                    }
+
+                    item(key = "sort") {
+                        Column(modifier = Modifier.padding(horizontal = Spacing.screen)) {
+                            Text(
+                                "Сортировка",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(Spacing.xs))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                                items(sortOptions, key = { it.first }) { option ->
+                                    BouncyFilterChip(
+                                        selected = subjectSort == option.first,
+                                        border = null,
+                                        onClick = { vm.setSubjectSort(option.first) },
+                                        shape = MaterialTheme.shapes.pill,
+                                        colors = gradeChipColors(),
+                                        label = { Text(option.second) },
+                                    )
+                                }
                             }
                         }
                     }

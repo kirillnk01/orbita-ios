@@ -1037,6 +1037,19 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             onSelect = { value -> vm.update { it.setGradeShape(value) } },
         )
 
+        SectionHeader(title = "Сортировка предметов")
+        ChoiceChips(
+            options = listOf(0 to "Новые оценки", 1 to "По названию", 2 to "По дате"),
+            selected = settings.subjectSort,
+            onSelect = { value -> vm.update { it.setSubjectSort(value) } },
+        )
+        Text(
+            "Закреплённые предметы всегда остаются в начале списка.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
+
         SectionHeader(title = "Средние по периодам")
         ToggleRow(
             "Средние по четвертям",

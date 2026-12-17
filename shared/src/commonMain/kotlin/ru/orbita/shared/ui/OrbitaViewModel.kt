@@ -17,6 +17,7 @@ import ru.orbita.shared.data.remote.OrbitaApi
 import ru.orbita.shared.data.remote.orbitaBody
 import ru.orbita.shared.data.settings.SettingsRepository
 import ru.orbita.shared.domain.GradeCalculator
+import ru.orbita.shared.domain.PinnedLessons
 import ru.orbita.shared.domain.model.Account
 import ru.orbita.shared.domain.model.AppSettings
 import ru.orbita.shared.domain.model.Grade
@@ -308,14 +309,39 @@ class OrbitaViewModel : ViewModel() {
         )
     }
 
-    fun orderedSubjects(): List<SubjectWithGrades> =
-        GradeCalculator.sortWithNewFirst(
-            items = _data.value.subjects,
-            hasNew = { it.hasNewGrades },
-            lastDate = { it.lastGradeDate },
-        ).map { item ->
+    fun toggleSubjectPin(subjectGuid: String) {
+        if (subjectGuid.isBlank()) return
+        viewModelScope.launch {
+            val current = settingsRepo.current().pinnedLessons
+            settingsRepo.setPinnedLessons(PinnedLessons.toggle(current, "g:$subjectGuid"))
+        }
+    }
+
+    fun orderedSubjects(subjectSort: Int = 0, pinnedCsv: String = ""): List<SubjectWithGrades> {
+        val all = _data.value.subjects
+        val byKey = all.associateBy { "g:${it.subject.subjectGuid}" }
+        val pinnedKeys = PinnedLessons.parse(pinnedCsv)
+        val pinned = pinnedKeys.mapNotNull { byKey[it] }
+        val pinnedGuids = pinned.map { it.subject.subjectGuid }.toSet()
+        val rest = all.filterNot { it.subject.subjectGuid in pinnedGuids }
+        fun lastGradeDay(item: SubjectWithGrades): Int = item.grades.maxOfOrNull {
+            DateTools.parseDate(it.date)?.toEpochDays() ?: Int.MIN_VALUE
+        } ?: Int.MIN_VALUE
+        val sortedRest = when (subjectSort) {
+            1 -> rest.sortedBy { it.subject.name.trim().lowercase() }
+            2 -> rest.sortedWith(
+                compareByDescending<SubjectWithGrades> { lastGradeDay(it) }
+                    .thenBy { it.subject.name.trim().lowercase() },
+            )
+            else -> rest.sortedWith(
+                compareByDescending<SubjectWithGrades> { it.hasNewGrades }
+                    .thenByDescending { lastGradeDay(it) },
+            )
+        }
+        return (pinned + sortedRest).map { item ->
             item.copy(grades = item.grades.sortedByDescending { it.isNew })
         }
+    }
 
     fun testNotification() {
         val ok = notifications.notifyTest()

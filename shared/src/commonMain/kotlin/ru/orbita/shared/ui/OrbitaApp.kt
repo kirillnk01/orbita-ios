@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
@@ -87,6 +88,7 @@ import kotlinx.coroutines.delay
 import ru.orbita.shared.core.AppConfig
 import ru.orbita.shared.core.DemoConfig
 import ru.orbita.shared.domain.GradeCalculator
+import ru.orbita.shared.domain.PinnedLessons
 import ru.orbita.shared.domain.model.Account
 import ru.orbita.shared.domain.model.AppSettings
 import ru.orbita.shared.domain.model.Grade
@@ -538,7 +540,9 @@ private fun LessonRow(lesson: Lesson) {
 @Composable
 private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
     val data by vm.data.collectAsState()
-    val subjects = remember(data.subjects) { vm.orderedSubjects() }
+    val subjects = remember(data.subjects, settings.subjectSort, settings.pinnedLessons) {
+        vm.orderedSubjects(settings.subjectSort, settings.pinnedLessons)
+    }
     var selectedSubject by remember { mutableStateOf<SubjectWithGrades?>(null) }
     val hasNew = subjects.any { it.hasNewGrades }
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
@@ -558,6 +562,26 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
                 }
             }
         }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            item {
+                Text(
+                    "Сортировка",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(listOf(0 to "По новым", 1 to "По названию", 2 to "По дате")) { option ->
+                FilterChip(
+                    selected = settings.subjectSort == option.first,
+                    onClick = { vm.update { setSubjectSort(option.first) } },
+                    label = { Text(option.second) },
+                )
+            }
+        }
         if (subjects.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (data.loading) CircularProgressIndicator() else Text("Оценок пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -570,6 +594,11 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
                 items(subjects, key = { it.subject.subjectGuid }) { item ->
                     SubjectCard(
                         item = item,
+                        pinned = PinnedLessons.isPinned(
+                            settings.pinnedLessons,
+                            "g:" + item.subject.subjectGuid,
+                        ),
+                        onTogglePin = { vm.toggleSubjectPin(item.subject.subjectGuid) },
                         onClick = {
                             vm.markSubjectSeen(item.subject.subjectGuid)
                             selectedSubject = item
@@ -619,7 +648,12 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
 }
 
 @Composable
-private fun SubjectCard(item: SubjectWithGrades, onClick: () -> Unit) {
+private fun SubjectCard(
+    item: SubjectWithGrades,
+    onClick: () -> Unit,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(LocalCorner.current)
     Column(
@@ -669,6 +703,16 @@ private fun SubjectCard(item: SubjectWithGrades, onClick: () -> Unit) {
                     color = scheme.primary,
                 )
                 Text("средний", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            }
+            if (onTogglePin != null) {
+                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = onTogglePin) {
+                    Icon(
+                        Icons.Rounded.PushPin,
+                        contentDescription = if (pinned) "Открепить предмет" else "Закрепить предмет",
+                        tint = if (pinned) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
+                }
             }
         }
         val displayed = remember(item.grades) { item.grades.sortedByDescending { it.isNew } }
@@ -905,6 +949,21 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
                     )
                 }
             }
+            Text("Сортировка предметов", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(0 to "Новые оценки", 1 to "По названию", 2 to "По дате")) { option ->
+                    FilterChip(
+                        selected = settings.subjectSort == option.first,
+                        onClick = { vm.update { setSubjectSort(option.first) } },
+                        label = { Text(option.second) },
+                    )
+                }
+            }
+            Text(
+                "Закреплённые предметы всегда остаются в начале списка.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text("Обои", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Button(onClick = { vm.pickWallpaper() }) {
                 Text("Выбрать фото из галереи")
