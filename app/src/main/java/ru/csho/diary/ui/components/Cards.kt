@@ -358,6 +358,21 @@ fun SubjectCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (newCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = MaterialTheme.shapes.pill,
+                    ) {
+                        Text(
+                            "Новые: $newCount",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(Spacing.s))
             // Справа: итоговая оценка периода, если она уже выставлена,

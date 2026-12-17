@@ -709,6 +709,17 @@ private fun SubjectCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
+                if (item.newGradesCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Surface(color = scheme.primary, contentColor = scheme.onPrimary, shape = CircleShape) {
+                        Text(
+                            "Новые: ${item.newGradesCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

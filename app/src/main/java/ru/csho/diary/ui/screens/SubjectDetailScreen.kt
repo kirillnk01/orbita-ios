@@ -474,6 +474,21 @@ private fun GradeDetailRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (grade.isNew) {
+            Spacer(Modifier.width(Spacing.s))
+            Surface(
+                color = scheme.primary,
+                contentColor = scheme.onPrimary,
+                shape = MaterialTheme.shapes.pill,
+            ) {
+                Text(
+                    "НОВАЯ",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
     }
 }
 

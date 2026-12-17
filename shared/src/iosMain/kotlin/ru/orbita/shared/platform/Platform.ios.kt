@@ -25,6 +25,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
@@ -32,62 +33,14 @@ import kotlinx.cinterop.usePinned
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import platform.BackgroundTasks.BGAppRefreshTask
-import platform.BackgroundTasks.BGAppRefreshTaskRequest
-import platform.BackgroundTasks.BGTaskScheduler
-import platform.CoreGraphics.CGPointMake
-import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.CGSizeMake
-import platform.Foundation.NSAttributedString
-import platform.Foundation.NSData
-import platform.Foundation.NSDate
-import platform.Foundation.NSDocumentDirectory
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSHTTPCookie
-import platform.Foundation.NSObject
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSTemporaryDirectory
-import platform.Foundation.NSURL
-import platform.Foundation.NSURLRequest
-import platform.Foundation.NSUserDomainMask
-import platform.LocalAuthentication.LAContext
-import platform.LocalAuthentication.LAPolicy
-import platform.PhotosUI.PHPickerConfiguration
-import platform.PhotosUI.PHPickerFilter
-import platform.PhotosUI.PHPickerResult
-import platform.PhotosUI.PHPickerViewController
-import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
-import platform.UIKit.NSFontAttributeName
-import platform.UIKit.NSForegroundColorAttributeName
-import platform.UIKit.UIActivityViewController
-import platform.UIKit.UIApplication
-import platform.UIKit.UIColor
-import platform.UIKit.UIDocumentPickerDelegateProtocol
-import platform.UIKit.UIDocumentPickerMode
-import platform.UIKit.UIDocumentPickerViewController
-import platform.UIKit.UIFont
-import platform.UIKit.UIGraphicsBeginImageContextWithOptions
-import platform.UIKit.UIGraphicsEndImageContext
-import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
-import platform.UIKit.UIImagePNGRepresentation
-import platform.UIKit.UIRectFill
-import platform.UIKit.UIViewController
-import platform.UIWindow
-import platform.UserNotifications.UNAuthorizationOptionAlert
-import platform.UserNotifications.UNAuthorizationOptionBadge
-import platform.UserNotifications.UNAuthorizationOptionSound
-import platform.UserNotifications.UNMutableNotificationContent
-import platform.UserNotifications.UNNotificationRequest
-import platform.UserNotifications.UNNotificationSound
-import platform.UserNotifications.UNTimeIntervalNotificationTrigger
-import platform.UserNotifications.UNUserNotificationCenter
-import platform.WebKit.WKNavigation
-import platform.WebKit.WKNavigationAction
-import platform.WebKit.WKNavigationActionPolicy
-import platform.WebKit.WKNavigationDelegateProtocol
-import platform.WebKit.WKWebView
-import platform.WebKit.WKWebViewConfiguration
-import platform.WebKit.WKWebsiteDataStore
+import platform.BackgroundTasks.*
+import platform.CoreGraphics.*
+import platform.Foundation.*
+import platform.LocalAuthentication.*
+import platform.PhotosUI.*
+import platform.UIKit.*
+import platform.UserNotifications.*
+import platform.WebKit.*
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import ru.orbita.shared.core.AppConfig
@@ -109,7 +62,7 @@ private fun documentsDir(): String {
 private fun ByteArray.toNSData(): NSData {
     if (isEmpty()) return NSData()
     return usePinned { pinned ->
-        NSData(bytes = pinned.addressOf(0), length = size.toULong())
+        NSData.dataWithBytes(pinned.addressOf(0), size.toULong())
     }
 }
 
@@ -171,8 +124,8 @@ actual fun renderReportCardPng(lines: List<String>): ByteArray {
         } else {
             mapOf(NSFontAttributeName to bodyFont, NSForegroundColorAttributeName to bodyColor)
         }
-        val text = NSAttributedString(line.take(52), attrs)
-        text.drawAtPoint(CGPointMake(48.0, y))
+        val text = line.take(52) as NSString
+        text.drawAtPoint(CGPointMake(48.0, y), withAttributes = attrs)
         y += lineHeight
     }
     val image = UIGraphicsGetImageFromCurrentImageContext()
@@ -195,9 +148,9 @@ actual class NotificationsService {
     actual fun notifyGrade(id: Int, title: String, text: String, high: Boolean) {
         runCatching {
             val content = UNMutableNotificationContent()
-            content.title = title
-            content.body = text
-            content.sound = UNNotificationSound.defaultSound
+            content.setTitle(title)
+            content.setBody(text)
+            content.setSound(UNNotificationSound.defaultSound)
             val request = UNNotificationRequest.requestWithIdentifier("grade-$id", content, null)
             UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(request, null)
         }
@@ -211,9 +164,9 @@ actual class NotificationsService {
     actual fun scheduleReminder(id: Int, title: String, text: String, delaySeconds: Long) {
         runCatching {
             val content = UNMutableNotificationContent()
-            content.title = title
-            content.body = text
-            content.sound = UNNotificationSound.defaultSound
+            content.setTitle(title)
+            content.setBody(text)
+            content.setSound(UNNotificationSound.defaultSound)
             val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
                 delaySeconds.toDouble().coerceAtLeast(1.0),
                 false,
@@ -227,20 +180,20 @@ actual class NotificationsService {
 actual class BiometricService {
     actual fun isAvailable(): Boolean = runCatching {
         val context = LAContext()
-        context.canEvaluatePolicy(LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
+        context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
     }.getOrDefault(false)
 
     actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) {
         val context = LAContext()
         val available = runCatching {
-            context.canEvaluatePolicy(LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
+            context.canEvaluatePolicy(kLAPolicyDeviceOwnerAuthenticationWithBiometrics, null)
         }.getOrDefault(false)
         if (!available) {
             onResult(false)
             return
         }
         context.evaluatePolicy(
-            LAPolicy.LAPolicyDeviceOwnerAuthenticationWithBiometrics,
+            kLAPolicyDeviceOwnerAuthenticationWithBiometrics,
             reason,
         ) { success, _ ->
             dispatch_async(dispatch_get_main_queue()) { onResult(success) }
@@ -363,7 +316,7 @@ actual class BackgroundRefreshService {
                 BG_REFRESH_ID,
                 null,
             ) { task ->
-                task.expirationHandler = {
+                task?.expirationHandler = {
                     (task as? BGAppRefreshTask)?.setTaskCompletedWithSuccess(false)
                 }
                 NotificationsService().notifyGrade(9001, "Орбита", "Проверьте новые оценки")
@@ -417,8 +370,8 @@ private class EsiaNavigationDelegate(
                 dispatch_async(dispatch_get_main_queue()) { onDone(true) }
                 return@getAllCookies
             }
-            val sso = cookies.mapNotNull { it as? NSHTTPCookie }
-                .firstOrNull { it.name.equals("X1_SSO", ignoreCase = true) }
+            val sso = cookies?.mapNotNull { it as? NSHTTPCookie }
+                ?.firstOrNull { it.name.equals("X1_SSO", ignoreCase = true) }
                 ?.value
                 ?.takeIf { it.isNotBlank() }
             if (sso != null) {
@@ -439,7 +392,7 @@ private class EsiaNavigationDelegate(
         decisionHandler: (WKNavigationActionPolicy) -> Unit,
     ) {
         val url = decidePolicyForNavigationAction.request.URL
-        if (decidePolicyForNavigationAction.targetFrame?.isMainFrame == false) {
+        if (decidePolicyForNavigationAction.targetFrame?.isMainFrame() == false) {
             decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyAllow)
             return
         }
@@ -475,11 +428,13 @@ private class EsiaNavigationDelegate(
         }
     }
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
         onStatus("Проверяем вход…")
         detectCookie(webView) { }
     }
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
         onStatus("Ожидание входа…")
         detectCookie(webView) { found ->
@@ -511,6 +466,7 @@ private class EsiaNavigationDelegate(
         }
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailProvisionalNavigation: WKNavigation?,
@@ -521,6 +477,7 @@ private class EsiaNavigationDelegate(
         onError("Нет соединения с порталом Госуслуг")
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailNavigation: WKNavigation?,
@@ -563,12 +520,14 @@ actual fun PlatformEsiaWebView(
                 val dataStore = WKWebsiteDataStore.defaultDataStore()
                 val cookieStore = dataStore.httpCookieStore
                 cookieStore.getAllCookies { cookies ->
-                    cookies.forEach { cookie ->
-                        (cookie as? NSHTTPCookie)?.let { cookieStore.deleteCookie(it) }
+                    cookies?.forEach { cookie ->
+                        (cookie as? NSHTTPCookie)?.let { c ->
+                            cookieStore.deleteCookie(c) { }
+                        }
                     }
                     dataStore.removeDataOfTypes(
                         WKWebsiteDataStore.allWebsiteDataTypes(),
-                        NSDate(timeIntervalSince1970 = 0.0),
+                        NSDate(timeIntervalSinceReferenceDate = 0.0),
                     ) {
                         dispatch_async(dispatch_get_main_queue()) {
                             val nsUrl = NSURL(string = startUrl) ?: return@dispatch_async
