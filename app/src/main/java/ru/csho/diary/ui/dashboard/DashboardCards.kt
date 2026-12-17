@@ -774,10 +774,13 @@ private fun CompactLessonRow(lesson: Lesson, onClick: () -> Unit) {
                 }
             }
         }
-        val mark = lesson.markNumber
-        if (mark != null) {
+        val markNumbers = lesson.markNumbers
+        if (markNumbers.isNotEmpty()) {
             Spacer(Modifier.width(Spacing.s))
-            GradeBadge(mark)
+            GradeBadge(
+                value = markNumbers.min(),
+                label = markNumbers.joinToString("/"),
+            )
         }
     }
 }

@@ -410,8 +410,13 @@ private fun LessonTimelineCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (!decoy) {
-                        lesson.markNumber?.let { GradePill(it, compact = true) }
+                    val markNumbers = lesson.markNumbers
+                    if (!decoy && markNumbers.isNotEmpty()) {
+                        GradePill(
+                            value = markNumbers.min(),
+                            label = markNumbers.joinToString("/"),
+                            compact = true,
+                        )
                     }
                 }
                 val subtitle = lesson.teacher.takeIf { it.isNotBlank() }.orEmpty()

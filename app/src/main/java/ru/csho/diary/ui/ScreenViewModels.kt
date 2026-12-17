@@ -248,10 +248,10 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .map { it.pinnedLessons }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
-    /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию, 2 — по дате. */
+    /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию (по умолчанию). */
     val subjectSort: StateFlow<Int> = graph.settings.settings
         .map { it.subjectSort }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
     fun setSubjectSort(value: Int) {
         viewModelScope.launch { graph.settings.setSubjectSort(value) }

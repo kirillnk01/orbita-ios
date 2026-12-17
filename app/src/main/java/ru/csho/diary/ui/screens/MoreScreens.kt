@@ -122,6 +122,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.flowOf
+import kotlin.math.roundToInt
 import ru.csho.diary.BuildConfig
 import ru.csho.diary.core.DateTools
 import ru.csho.diary.core.FormatTools
@@ -132,6 +133,7 @@ import ru.csho.diary.domain.model.Role
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.MoreViewModel
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.GradePill
 import ru.csho.diary.ui.components.Avatar
 import ru.csho.diary.ui.components.KeyValueRow
 import ru.csho.diary.ui.components.SectionHeader
@@ -1046,7 +1048,7 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
 
         SectionHeader(title = "Сортировка предметов")
         ChoiceChips(
-            options = listOf(0 to "Новые оценки", 1 to "По названию"),
+            options = listOf(1 to "По названию", 0 to "Новые оценки"),
             selected = settings.subjectSort,
             onSelect = { value -> vm.update { it.setSubjectSort(value) } },
         )
@@ -1056,6 +1058,99 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Spacing.screen),
         )
+
+        SectionHeader(title = "Выделение новых оценок")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            container = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                "Обводка новых оценок",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            ToggleRow(
+                "Обводка новых оценок",
+                "Выделять чипы новых оценок цветной рамкой",
+                settings.newGradeChipBorderEnabled,
+                { value -> vm.update { it.setNewGradeChipBorderEnabled(value) } },
+                Icons.Rounded.Palette,
+                inCard = true,
+            )
+            if (settings.newGradeChipBorderEnabled) {
+                Text(
+                    "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = settings.newGradeChipBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { it.setNewGradeChipBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            Text(
+                "Обводка карточек предметов",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            ToggleRow(
+                "Обводка карточек предметов",
+                "Выделять карточки предметов с новыми оценками",
+                settings.newGradeCardBorderEnabled,
+                { value -> vm.update { it.setNewGradeCardBorderEnabled(value) } },
+                Icons.Rounded.Palette,
+                inCard = true,
+            )
+            if (settings.newGradeCardBorderEnabled) {
+                Text(
+                    "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = settings.newGradeCardBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { it.setNewGradeCardBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            Spacer(Modifier.height(Spacing.m))
+            Text(
+                "Предпросмотр",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.s))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                GradePill(value = 5, isNew = true, compact = true)
+                AppCard(
+                    modifier = Modifier.weight(1f),
+                    container = MaterialTheme.colorScheme.surfaceContainer,
+                    border = if (settings.newGradeCardBorderEnabled) {
+                        BorderStroke(
+                            settings.newGradeCardBorderWidthDp.dp,
+                            MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        null
+                    },
+                ) {
+                    Text("Предмет", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
 
         SectionHeader(title = "Средние по периодам")
         ToggleRow(

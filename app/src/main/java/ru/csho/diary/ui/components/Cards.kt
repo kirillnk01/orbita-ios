@@ -39,6 +39,7 @@ import ru.csho.diary.core.FormatTools
 import ru.csho.diary.domain.model.Grade
 import ru.csho.diary.domain.model.Lesson
 import ru.csho.diary.domain.model.Subject
+import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.iconBox
 import ru.csho.diary.ui.theme.pill
@@ -52,6 +53,7 @@ fun GradeBadge(
     stateKey: Any? = null,
     strikethrough: Boolean = false,
     onClick: (() -> Unit)? = null,
+    label: String? = null,
 ) = GradePill(
     value = value,
     modifier = modifier,
@@ -60,6 +62,7 @@ fun GradeBadge(
     stateKey = stateKey,
     strikethrough = strikethrough,
     onClick = onClick,
+    label = label,
 )
 
 /**
@@ -241,9 +244,14 @@ fun LessonCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (lesson.marks.isNotEmpty() || lesson.markNumber != null) {
+                    val markNumbers = lesson.markNumbers
+                    if (markNumbers.isNotEmpty()) {
                         Spacer(Modifier.width(Spacing.s))
-                        GradeBadge(lesson.markNumber ?: 0, compact = true)
+                        GradeBadge(
+                            value = markNumbers.min(),
+                            label = markNumbers.joinToString("/"),
+                            compact = true,
+                        )
                     }
                 }
                 if (showDate) {
@@ -321,8 +329,8 @@ fun SubjectCard(
             .testTag("subject_card_${subject.subjectGuid}"),
         onClick = onClick,
         container = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = if (newCount > 0) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.error)
+        border = if (newCount > 0 && LocalNewGradeBorders.current.cardEnabled) {
+            BorderStroke(LocalNewGradeBorders.current.cardWidth, MaterialTheme.colorScheme.error)
         } else {
             null
         },

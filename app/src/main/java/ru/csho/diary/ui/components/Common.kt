@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -86,6 +87,7 @@ import ru.csho.diary.core.FormatTools
 import ru.csho.diary.domain.model.AppSettings
 import ru.csho.diary.domain.model.SyncState
 import ru.csho.diary.ui.theme.GradeShapeMorph
+import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.LocalWallpaper
 import ru.csho.diary.ui.theme.MorphPolygonShape
 import ru.csho.diary.ui.theme.Spacing
@@ -359,6 +361,8 @@ fun GradePill(
     stateKey: Any? = null,
     strikethrough: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** Текст вместо числа: для нескольких оценок за урок — «4/4». */
+    label: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // Оценки — фиксированные яркие плашки с тёмной цифрой. Цвета не берутся
@@ -401,9 +405,11 @@ fun GradePill(
         Modifier
     }
 
+    val shownText = label ?: value.toString()
+    val multi = shownText.length > 1
     Box(
         modifier = modifier
-            .size(size)
+            .then(if (multi) Modifier.height(size) else Modifier.size(size))
             .then(clickModifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -416,7 +422,10 @@ fun GradePill(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .then(
+                    if (multi) Modifier.fillMaxHeight().widthIn(min = size)
+                    else Modifier.fillMaxSize(),
+                )
                 .graphicsLayer {
                     val s = 1f - 0.06f * press
                     scaleX = s
@@ -425,21 +434,23 @@ fun GradePill(
                 .clip(shape)
                 .background(container)
                 .then(
-                    if (isNew) {
-                        Modifier.border(BorderStroke(2.dp, Color(0xFFE53935)), shape)
+                    if (isNew && LocalNewGradeBorders.current.chipEnabled) {
+                        Modifier.border(BorderStroke(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935)), shape)
                     } else {
                         Modifier
                     },
-                ),
+                )
+                .then(if (multi) Modifier.padding(horizontal = 6.dp) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                value.toString(),
+                shownText,
                 color = content,
-                style = if (compact) {
-                    MaterialTheme.typography.labelLarge
-                } else {
-                    MaterialTheme.typography.titleLarge
+                style = when {
+                    multi && compact -> MaterialTheme.typography.labelMedium
+                    multi -> MaterialTheme.typography.titleMedium
+                    compact -> MaterialTheme.typography.labelLarge
+                    else -> MaterialTheme.typography.titleLarge
                 },
                 fontWeight = FontWeight.Bold,
                 textDecoration = if (strikethrough) {

@@ -2,6 +2,7 @@
 package ru.orbita.shared.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -88,6 +90,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import ru.orbita.shared.core.AppConfig
 import ru.orbita.shared.core.DemoConfig
 import ru.orbita.shared.domain.GradeCalculator
@@ -101,6 +104,7 @@ import ru.orbita.shared.platform.openExternalUrl
 import ru.orbita.shared.ui.theme.CshoTheme
 import ru.orbita.shared.ui.theme.LocalCorner
 import ru.orbita.shared.ui.theme.LocalGradeShape
+import ru.orbita.shared.ui.theme.LocalNewGradeBorders
 import ru.orbita.shared.ui.theme.Palettes
 
 @Composable
@@ -208,6 +212,102 @@ private fun OnboardingScreen(vm: OrbitaViewModel, settings: AppSettings, onDone:
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (page == 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Обводка новых оценок",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = settings.newGradeChipBorderEnabled,
+                            onCheckedChange = { value -> vm.update { setNewGradeChipBorderEnabled(value) } },
+                        )
+                    }
+                    if (settings.newGradeChipBorderEnabled) {
+                        Text(
+                            "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Slider(
+                            value = settings.newGradeChipBorderWidthDp,
+                            onValueChange = { raw ->
+                                val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                                vm.update { setNewGradeChipBorderWidth(snapped) }
+                            },
+                            valueRange = 1f..4f,
+                            steps = 5,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Обводка карточек предметов",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = settings.newGradeCardBorderEnabled,
+                            onCheckedChange = { value -> vm.update { setNewGradeCardBorderEnabled(value) } },
+                        )
+                    }
+                    if (settings.newGradeCardBorderEnabled) {
+                        Text(
+                            "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Slider(
+                            value = settings.newGradeCardBorderWidthDp,
+                            onValueChange = { raw ->
+                                val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                                vm.update { setNewGradeCardBorderWidth(snapped) }
+                            },
+                            valueRange = 1f..4f,
+                            steps = 5,
+                        )
+                    }
+                    val borders = LocalNewGradeBorders.current
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val shape = LocalGradeShape.current
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(shape)
+                                .background(Color(0xFF35D07F))
+                                .then(
+                                    if (borders.chipEnabled) {
+                                        Modifier.border(borders.chipWidth, Color(0xFFE53935), shape)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("5", color = Color(0xFF04240F), fontWeight = FontWeight.Bold)
+                        }
+                        val cardShape = RoundedCornerShape(LocalCorner.current)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(cardShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .then(
+                                    if (borders.cardEnabled) {
+                                        Modifier.border(borders.cardWidth, MaterialTheme.colorScheme.error, cardShape)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(12.dp),
+                        ) {
+                            Text("Предмет", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
             }
         }
         Row(
@@ -565,7 +665,7 @@ private fun GradesScreen(vm: OrbitaViewModel, settings: AppSettings) {
     }
     var selectedSubject by remember { mutableStateOf<SubjectWithGrades?>(null) }
     var sortMenuOpen by remember { mutableStateOf(false) }
-    val sortOptions = listOf(0 to "По новым", 1 to "По названию")
+    val sortOptions = listOf(1 to "По названию", 0 to "По новым")
     val hasNew = subjects.any { it.hasNewGrades }
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
@@ -688,7 +788,11 @@ private fun SubjectCard(
             .clip(shape)
             .background(scheme.surfaceContainerLow)
             .then(
-                if (item.hasNewGrades) Modifier.border(2.dp, scheme.error, shape) else Modifier,
+                if (item.hasNewGrades && LocalNewGradeBorders.current.cardEnabled) {
+                    Modifier.border(LocalNewGradeBorders.current.cardWidth, scheme.error, shape)
+                } else {
+                    Modifier
+                },
             )
             .clickable(onClick = onClick)
             .padding(16.dp),
@@ -771,7 +875,13 @@ private fun GradePill(grade: Grade) {
             .size(48.dp)
             .clip(shape)
             .background(bg)
-            .then(if (grade.isNew) Modifier.border(2.dp, Color(0xFFE53935), shape) else Modifier),
+            .then(
+                if (grade.isNew && LocalNewGradeBorders.current.chipEnabled) {
+                    Modifier.border(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935), shape)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(grade.value.toString(), color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -962,7 +1072,7 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
             }
             Text("Сортировка предметов", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf(0 to "Новые оценки", 1 to "По названию")) { option ->
+                items(listOf(1 to "По названию", 0 to "Новые оценки")) { option ->
                     FilterChip(
                         selected = settings.subjectSort == option.first,
                         onClick = { vm.update { setSubjectSort(option.first) } },
@@ -975,6 +1085,101 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text("Выделение новых оценок", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Обводка новых оценок",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = settings.newGradeChipBorderEnabled,
+                    onCheckedChange = { value -> vm.update { setNewGradeChipBorderEnabled(value) } },
+                )
+            }
+            if (settings.newGradeChipBorderEnabled) {
+                Text(
+                    "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    value = settings.newGradeChipBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { setNewGradeChipBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Обводка карточек предметов",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = settings.newGradeCardBorderEnabled,
+                    onCheckedChange = { value -> vm.update { setNewGradeCardBorderEnabled(value) } },
+                )
+            }
+            if (settings.newGradeCardBorderEnabled) {
+                Text(
+                    "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    value = settings.newGradeCardBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { setNewGradeCardBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            val borders = LocalNewGradeBorders.current
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val shape = LocalGradeShape.current
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(shape)
+                        .background(Color(0xFF35D07F))
+                        .then(
+                            if (borders.chipEnabled) {
+                                Modifier.border(borders.chipWidth, Color(0xFFE53935), shape)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("5", color = Color(0xFF04240F), fontWeight = FontWeight.Bold)
+                }
+                val previewShape = RoundedCornerShape(LocalCorner.current)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(previewShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .then(
+                            if (borders.cardEnabled) {
+                                Modifier.border(borders.cardWidth, MaterialTheme.colorScheme.error, previewShape)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(12.dp),
+                ) {
+                    Text("Предмет", style = MaterialTheme.typography.titleSmall)
+                }
+            }
             Text("Обои", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Button(onClick = { vm.pickWallpaper() }) {
                 Text("Выбрать фото из галереи")

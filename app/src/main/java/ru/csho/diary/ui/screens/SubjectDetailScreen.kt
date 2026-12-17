@@ -87,6 +87,7 @@ import ru.csho.diary.ui.components.SectionHeader
 import ru.csho.diary.ui.components.SkeletonList
 import ru.csho.diary.ui.components.StatTile
 import ru.csho.diary.ui.components.subjectIcon
+import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.pill
 import ru.csho.diary.ui.weightedAverageOf
@@ -446,7 +447,14 @@ private fun GradeDetailRow(
             )
             .then(
                 if (grade.isNew) {
-                    Modifier.border(BorderStroke(2.dp, Color(0xFFE53935)), shape)
+                    if (LocalNewGradeBorders.current.chipEnabled) {
+                        Modifier.border(
+                            BorderStroke(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935)),
+                            shape,
+                        )
+                    } else {
+                        Modifier
+                    }
                 } else {
                     Modifier
                 },

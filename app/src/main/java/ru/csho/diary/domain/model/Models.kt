@@ -75,7 +75,11 @@ data class Lesson(
 
     val hasHomework: Boolean get() = homework.isNotBlank()
 
-    val markNumber: Int? get() = marks.firstOrNull { it.trim().toIntOrNull() != null }?.trim()?.toIntOrNull()
+    /** Все числовые оценки этого урока: если за день две оценки, их две. */
+    val markNumbers: List<Int> get() = marks.mapNotNull { it.trim().toIntOrNull() }
+    val markNumber: Int? get() = markNumbers.firstOrNull()
+    /** Подпись одной плашки: одна оценка — «4», несколько — «4/4». */
+    val markLabel: String get() = markNumbers.joinToString("/")
 }
 
 @Immutable
@@ -202,7 +206,15 @@ data class AppSettings(
     /** Форма плашек оценок: 0 — круг, 1 — скруглённый квадрат, 2 — «печенька». */
     val gradeShape: Int = 2,
     /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию. */
-    val subjectSort: Int = 0,
+    val subjectSort: Int = 1,
+    /** Обводка чипов новых оценок (isNew). */
+    val newGradeChipBorderEnabled: Boolean = false,
+    /** Толщина обводки чипов новых оценок в dp (1..4). */
+    val newGradeChipBorderWidthDp: Float = 2f,
+    /** Обводка карточек предметов с новыми оценками. */
+    val newGradeCardBorderEnabled: Boolean = false,
+    /** Толщина обводки карточек предметов в dp (1..4). */
+    val newGradeCardBorderWidthDp: Float = 2f,
     /** Масштаб интерфейса: 0 — мелкий, 1 — обычный, 2 — крупный. */
     val uiScale: Int = 1,
     /** Выбранный тип периода на экране «Оценки»: четверти/полугодия/год. */

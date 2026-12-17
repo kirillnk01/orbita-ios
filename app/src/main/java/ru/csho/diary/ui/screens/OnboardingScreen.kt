@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,12 +56,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,10 +89,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import ru.csho.diary.R
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.auth.EsiaActivity
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.GradePill
 import ru.csho.diary.ui.components.PillButton
 import ru.csho.diary.ui.components.bounceClick
 import ru.csho.diary.ui.theme.Spacing
@@ -681,6 +686,91 @@ private fun AppearanceStep(
                 checked = settings.compactSchedule,
                 onCheckedChange = { value -> onUpdate { it.setCompactSchedule(value) } },
             )
+        }
+    }
+    Text("Выделение новых оценок", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Обводка новых оценок", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Выделять чипы новых оценок рамкой",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.newGradeChipBorderEnabled,
+                onCheckedChange = { value -> onUpdate { it.setNewGradeChipBorderEnabled(value) } },
+            )
+        }
+        if (settings.newGradeChipBorderEnabled) {
+            Text(
+                "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Slider(
+                value = settings.newGradeChipBorderWidthDp,
+                onValueChange = { raw ->
+                    val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                    onUpdate { it.setNewGradeChipBorderWidth(snapped) }
+                },
+                valueRange = 1f..4f,
+                steps = 5,
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = Spacing.s),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Обводка карточек предметов", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Выделять карточки предметов с новыми оценками",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.newGradeCardBorderEnabled,
+                onCheckedChange = { value -> onUpdate { it.setNewGradeCardBorderEnabled(value) } },
+            )
+        }
+        if (settings.newGradeCardBorderEnabled) {
+            Text(
+                "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Slider(
+                value = settings.newGradeCardBorderWidthDp,
+                onValueChange = { raw ->
+                    val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                    onUpdate { it.setNewGradeCardBorderWidth(snapped) }
+                },
+                valueRange = 1f..4f,
+                steps = 5,
+            )
+        }
+        Spacer(Modifier.height(Spacing.s))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            GradePill(value = 5, isNew = true, compact = true)
+            AppCard(
+                modifier = Modifier.weight(1f),
+                border = if (settings.newGradeCardBorderEnabled) {
+                    BorderStroke(
+                        settings.newGradeCardBorderWidthDp.dp,
+                        MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    null
+                },
+            ) {
+                Text("Предмет", style = MaterialTheme.typography.titleSmall)
+            }
         }
     }
 }

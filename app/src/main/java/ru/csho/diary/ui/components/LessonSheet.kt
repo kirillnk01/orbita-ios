@@ -74,8 +74,12 @@ fun LessonDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (lesson.marks.isNotEmpty()) {
-                    GradePill(lesson.markNumber ?: 0)
+                val markNumbers = lesson.markNumbers
+                if (markNumbers.isNotEmpty()) {
+                    GradePill(
+                        value = markNumbers.min(),
+                        label = markNumbers.joinToString("/"),
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))

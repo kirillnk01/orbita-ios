@@ -41,6 +41,10 @@ class SettingsRepository(
         val navStyle = intPreferencesKey("nav_style")
         val gradeShape = intPreferencesKey("grade_shape")
         val subjectSort = intPreferencesKey("subject_sort")
+        val newGradeChipBorderEnabled = booleanPreferencesKey("new_grade_chip_border_enabled")
+        val newGradeChipBorderWidth = floatPreferencesKey("new_grade_chip_border_width_dp")
+        val newGradeCardBorderEnabled = booleanPreferencesKey("new_grade_card_border_enabled")
+        val newGradeCardBorderWidth = floatPreferencesKey("new_grade_card_border_width_dp")
         val uiScale = intPreferencesKey("ui_scale")
         val periodKind = intPreferencesKey("selected_period_type")
         val periodSysGuid = stringPreferencesKey("selected_period_guid")
@@ -104,7 +108,11 @@ class SettingsRepository(
             cornerStyle = prefs[Keys.cornerStyle] ?: 2,
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
-            subjectSort = prefs[Keys.subjectSort] ?: 0,
+            subjectSort = prefs[Keys.subjectSort] ?: 1,
+            newGradeChipBorderEnabled = prefs[Keys.newGradeChipBorderEnabled] ?: false,
+            newGradeChipBorderWidthDp = prefs[Keys.newGradeChipBorderWidth] ?: 2f,
+            newGradeCardBorderEnabled = prefs[Keys.newGradeCardBorderEnabled] ?: false,
+            newGradeCardBorderWidthDp = prefs[Keys.newGradeCardBorderWidth] ?: 2f,
             uiScale = prefs[Keys.uiScale] ?: 1,
             periodKind = prefs[Keys.periodKind] ?: 0,
             periodSysGuid = prefs[Keys.periodSysGuid] ?: "",
@@ -165,6 +173,14 @@ class SettingsRepository(
     suspend fun setCornerStyle(value: Int) = dataStore.edit { it[Keys.cornerStyle] = value }
     suspend fun setGradeShape(value: Int) = dataStore.edit { it[Keys.gradeShape] = value }
     suspend fun setSubjectSort(value: Int) = dataStore.edit { it[Keys.subjectSort] = value }
+    suspend fun setNewGradeChipBorderEnabled(value: Boolean) = dataStore.edit { it[Keys.newGradeChipBorderEnabled] = value }
+    suspend fun setNewGradeChipBorderWidth(value: Float) = dataStore.edit {
+        it[Keys.newGradeChipBorderWidth] = value.coerceIn(1f, 4f)
+    }
+    suspend fun setNewGradeCardBorderEnabled(value: Boolean) = dataStore.edit { it[Keys.newGradeCardBorderEnabled] = value }
+    suspend fun setNewGradeCardBorderWidth(value: Float) = dataStore.edit {
+        it[Keys.newGradeCardBorderWidth] = value.coerceIn(1f, 4f)
+    }
     suspend fun setUiScale(value: Int) = dataStore.edit { it[Keys.uiScale] = value }
     suspend fun setFont(value: Int) = dataStore.edit { it[Keys.fontStyle] = value }
     suspend fun setWallpaper(uri: String, blur: Int = 12, dim: Int = 20) = dataStore.edit {

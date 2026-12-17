@@ -125,7 +125,7 @@ fun GradesScreen(
 
     val filterOptions = if (decoy) listOf(0 to "Все", 3 to "Хорошие")
     else listOf(0 to "Все", 1 to "Новые", 2 to "Проблемные", 3 to "Хорошие")
-    val sortOptions = listOf(0 to "По новым", 1 to "По названию")
+    val sortOptions = listOf(1 to "По названию", 0 to "По новым")
 
     // В безопасном режиме показываем только хорошие оценки, поэтому из
     // дневника исчезают и предметы, где других отметок нет.

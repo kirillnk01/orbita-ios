@@ -317,7 +317,7 @@ class OrbitaViewModel : ViewModel() {
         }
     }
 
-    fun orderedSubjects(subjectSort: Int = 0, pinnedCsv: String = ""): List<SubjectWithGrades> {
+    fun orderedSubjects(subjectSort: Int = 1, pinnedCsv: String = ""): List<SubjectWithGrades> {
         val all = _data.value.subjects
         val byKey = all.associateBy { "g:${it.subject.subjectGuid}" }
         val pinnedKeys = PinnedLessons.parse(pinnedCsv)
@@ -372,7 +372,11 @@ class OrbitaViewModel : ViewModel() {
                     ),
                     "accountName" to kotlinx.serialization.json.JsonPrimitive(account?.name.orEmpty()),
                     "settings" to kotlinx.serialization.json.JsonPrimitive(
-                        "themeMode=${state.themeMode};accent=${state.accentSeed}",
+                        "themeMode=${state.themeMode};accent=${state.accentSeed};" +
+                            "newGradeChipBorderEnabled=${state.newGradeChipBorderEnabled};" +
+                            "newGradeChipBorderWidthDp=${state.newGradeChipBorderWidthDp};" +
+                            "newGradeCardBorderEnabled=${state.newGradeCardBorderEnabled};" +
+                            "newGradeCardBorderWidthDp=${state.newGradeCardBorderWidthDp}",
                     ),
                 ),
             ).toString()

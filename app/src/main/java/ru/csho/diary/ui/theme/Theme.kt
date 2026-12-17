@@ -32,6 +32,16 @@ val LocalCorner = compositionLocalOf { 28.dp }
  */
 val LocalGradeShape = staticCompositionLocalOf<Shape> { WaveShape(petals = 8, amp = 0.10) }
 
+/** Настройки обводки новых оценок: отдельно чипы и карточки предметов. */
+data class NewGradeBorders(
+    val chipEnabled: Boolean = false,
+    val chipWidth: Dp = 2.dp,
+    val cardEnabled: Boolean = false,
+    val cardWidth: Dp = 2.dp,
+)
+
+val LocalNewGradeBorders = compositionLocalOf { NewGradeBorders() }
+
 fun gradeShape(style: Int): Shape = when (style) {
     0 -> CircleShape
     1 -> RoundedCornerShape(16.dp)
@@ -96,6 +106,12 @@ fun CshoTheme(
         ),
         LocalCorner provides cornerDp(settings.cornerStyle),
         LocalGradeShape provides gradeShape(settings.gradeShape),
+        LocalNewGradeBorders provides NewGradeBorders(
+            chipEnabled = settings.newGradeChipBorderEnabled,
+            chipWidth = settings.newGradeChipBorderWidthDp.dp,
+            cardEnabled = settings.newGradeCardBorderEnabled,
+            cardWidth = settings.newGradeCardBorderWidthDp.dp,
+        ),
     ) {
         MaterialTheme(
             colorScheme = scheme,

@@ -34,6 +34,10 @@ class SettingsRepository(private val context: Context) {
         val navStyle = intPreferencesKey("nav_style")
         val gradeShape = intPreferencesKey("grade_shape")
         val subjectSort = intPreferencesKey("subject_sort")
+        val newGradeChipBorderEnabled = booleanPreferencesKey("new_grade_chip_border_enabled")
+        val newGradeChipBorderWidth = floatPreferencesKey("new_grade_chip_border_width_dp")
+        val newGradeCardBorderEnabled = booleanPreferencesKey("new_grade_card_border_enabled")
+        val newGradeCardBorderWidth = floatPreferencesKey("new_grade_card_border_width_dp")
         val uiScale = intPreferencesKey("ui_scale")
         val periodKind = intPreferencesKey("selected_period_type")
         val periodSysGuid = stringPreferencesKey("selected_period_guid")
@@ -107,7 +111,11 @@ class SettingsRepository(private val context: Context) {
             cornerStyle = prefs[Keys.cornerStyle] ?: 2,
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
-            subjectSort = prefs[Keys.subjectSort] ?: 0,
+            subjectSort = prefs[Keys.subjectSort] ?: 1,
+            newGradeChipBorderEnabled = prefs[Keys.newGradeChipBorderEnabled] ?: false,
+            newGradeChipBorderWidthDp = prefs[Keys.newGradeChipBorderWidth] ?: 2f,
+            newGradeCardBorderEnabled = prefs[Keys.newGradeCardBorderEnabled] ?: false,
+            newGradeCardBorderWidthDp = prefs[Keys.newGradeCardBorderWidth] ?: 2f,
             uiScale = prefs[Keys.uiScale] ?: 1,
             periodKind = prefs[Keys.periodKind] ?: 0,
             periodSysGuid = prefs[Keys.periodSysGuid] ?: "",
@@ -178,6 +186,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNavStyle(value: Int) = edit { it[Keys.navStyle] = value }
     suspend fun setGradeShape(value: Int) = edit { it[Keys.gradeShape] = value }
     suspend fun setSubjectSort(value: Int) = edit { it[Keys.subjectSort] = value }
+    suspend fun setNewGradeChipBorderEnabled(value: Boolean) = edit { it[Keys.newGradeChipBorderEnabled] = value }
+    suspend fun setNewGradeChipBorderWidth(value: Float) = edit {
+        it[Keys.newGradeChipBorderWidth] = value.coerceIn(1f, 4f)
+    }
+    suspend fun setNewGradeCardBorderEnabled(value: Boolean) = edit { it[Keys.newGradeCardBorderEnabled] = value }
+    suspend fun setNewGradeCardBorderWidth(value: Float) = edit {
+        it[Keys.newGradeCardBorderWidth] = value.coerceIn(1f, 4f)
+    }
     suspend fun setUiScale(value: Int) = edit { it[Keys.uiScale] = value }
     suspend fun setShowPeriodAverages(value: Boolean) =
         edit { it[Keys.showPeriodAverages] = value }
@@ -392,8 +408,18 @@ class SettingsRepository(private val context: Context) {
     suspend fun importSettings(values: Map<String, String>) {
         val prefs = context.dataStore.data.first()
         context.dataStore.edit { edit ->
+            // Новые ключи могут ещё не быть в prefs: всё равно должны
+            // импортироваться из резервной копии.
+            val extraKeys: Map<String, Preferences.Key<*>> = mapOf(
+                Keys.newGradeChipBorderEnabled.name to Keys.newGradeChipBorderEnabled,
+                Keys.newGradeChipBorderWidth.name to Keys.newGradeChipBorderWidth,
+                Keys.newGradeCardBorderEnabled.name to Keys.newGradeCardBorderEnabled,
+                Keys.newGradeCardBorderWidth.name to Keys.newGradeCardBorderWidth,
+            )
             values.forEach { (name, raw) ->
-                val key = prefs.asMap().keys.firstOrNull { it.name == name } ?: return@forEach
+                val key = prefs.asMap().keys.firstOrNull { it.name == name }
+                    ?: extraKeys[name]
+                    ?: return@forEach
                 if (key.name.startsWith("pin_") || key.name.startsWith("decoy_pin") ||
                     key.name.startsWith("demo_")
                 ) return@forEach
@@ -405,6 +431,7 @@ class SettingsRepository(private val context: Context) {
                     Keys.showOnlyImportant, Keys.debugUnlocked, Keys.hideSubjectsInStats,
                     Keys.bellCustom, Keys.dashboardConfigured, Keys.autoUpdateCheck,
                     Keys.notificationsEnabled, Keys.batteryPromptShown,
+                    Keys.newGradeChipBorderEnabled, Keys.newGradeCardBorderEnabled,
                     -> raw.toBooleanOrNull()?.let { edit[key as Preferences.Key<Boolean>] = it }
 
                     Keys.themeMode, Keys.accentSeed, Keys.fontStyle, Keys.cornerStyle,
@@ -417,6 +444,9 @@ class SettingsRepository(private val context: Context) {
                     Keys.gradeThreshold -> raw.toFloatOrNull()?.let {
                         edit[key as Preferences.Key<Float>] = it
                     }
+
+                    Keys.newGradeChipBorderWidth, Keys.newGradeCardBorderWidth ->
+                        raw.toFloatOrNull()?.let { edit[key as Preferences.Key<Float>] = it.coerceIn(1f, 4f) }
 
                     else -> edit[key as Preferences.Key<String>] = raw
                 }
