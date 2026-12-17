@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Только каталоги, которые реально отдаются через FileProvider. -->
+    <cache-path name="reports" path="reports/" />
+    <external-files-path name="pictures" path="Pictures/csho/" />
+</paths>

@@ -1,0 +1,121 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия приложения, например 30.01.05"
+        required: true
+        default: "30.01.05"
+  push:
+    tags:
+      - "v*-ios"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+            TAG=""
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            VERSION="${VERSION%-ios}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION Tag: $TAG"
+
+      - name: Build Kotlin framework
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 --no-daemon
+
+      - name: Build iOS app (unsigned)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -sdk iphoneos \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            -derivedDataPath build/iosDerivedData \
+            | tee build/xcodebuild.log
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          APP=$(find build/iosDerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "Orbita.app not found" >&2
+            exit 1
+          fi
+          rm -rf build/Payload Orbita-iOS.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/Orbita.app
+          (cd build && zip -r -y ../Orbita-iOS.ipa Payload)
+          ls -lh Orbita-iOS.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orbita-iOS-${{ steps.version.outputs.version }}
+          path: Orbita-iOS.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Орбита ${{ steps.version.outputs.version }} (iOS)
+          tag_name: ${{ github.ref_name }}
+          files: Orbita-iOS.ipa
+          generate_release_notes: true
+
+      - name: Update AltStore source
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          SIZE=$(stat -f%z Orbita-iOS.ipa)
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Orbita-iOS.ipa"
+          python3 scripts/update_altstore.py "${{ steps.version.outputs.version }}" "${{ github.ref_name }}" "$SIZE" "$DOWNLOAD_URL"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          git add altstore-source.json
+          if git diff --cached --quiet; then
+            echo "altstore-source.json unchanged"
+          else
+            git commit -m "chore: update AltStore source for ${{ github.ref_name }}"
+            git push origin main
+          fi
