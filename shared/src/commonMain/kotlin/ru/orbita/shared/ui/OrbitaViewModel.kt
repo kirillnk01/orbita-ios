@@ -11,9 +11,13 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import ru.orbita.shared.core.AppConfig
 import ru.orbita.shared.core.DateTools
+import ru.orbita.shared.core.minusDays
+import ru.orbita.shared.core.plusDays
 import ru.orbita.shared.core.DemoConfig
 import ru.orbita.shared.data.auth.AuthRepository
 import ru.orbita.shared.data.remote.OrbitaApi
+import ru.orbita.shared.data.repo.Announcement
+import ru.orbita.shared.data.repo.AnnouncementsRepository
 import ru.orbita.shared.data.remote.orbitaBody
 import ru.orbita.shared.data.settings.SettingsRepository
 import ru.orbita.shared.domain.GradeCalculator
@@ -30,9 +34,19 @@ import ru.orbita.shared.platform.FileService
 import ru.orbita.shared.platform.NotificationsService
 import ru.orbita.shared.platform.PhotoPickerService
 
+data class UiNote(
+    val id: String,
+    val title: String,
+    val text: String,
+)
+
 data class OrbitaUiData(
     val subjects: List<SubjectWithGrades> = emptyList(),
     val lessons: List<Lesson> = emptyList(),
+    val weekLessons: List<Lesson> = emptyList(),
+    val announcements: List<Announcement> = emptyList(),
+    val homeworkDone: Set<String> = emptySet(),
+    val notes: List<UiNote> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
     val periodLabel: String = "",
@@ -47,6 +61,7 @@ class OrbitaViewModel : ViewModel() {
     val files = FileService()
     val photos = PhotoPickerService()
     val background = BackgroundRefreshService()
+    private val announcementsRepo = AnnouncementsRepository()
 
     val settings: StateFlow<AppSettings> = settingsRepo.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -153,9 +168,11 @@ class OrbitaViewModel : ViewModel() {
     private fun loadData(forceDemo: Boolean = false) {
         val account = auth.activeAccount.value ?: return
         if (forceDemo || account.guid == DemoConfig.GUID) {
+            val demoLessons = DemoData.lessons()
             _data.value = OrbitaUiData(
                 subjects = DemoData.subjects(),
-                lessons = DemoData.lessons(),
+                lessons = demoLessons,
+                weekLessons = demoLessons,
                 loading = false,
                 periodLabel = "Демо-режим",
             )
@@ -225,10 +242,18 @@ class OrbitaViewModel : ViewModel() {
                         val avg = GradeCalculator.average(grades)
                         SubjectWithGrades(subject.copy(average = avg), grades)
                     }.filter { it.grades.isNotEmpty() }
-                    val lessons = loadLessons(account, today)
+                    val dayIndex = (((today.toEpochDays() + 3) % 7) + 7) % 7
+                    val monday = today.minusDays(dayIndex.toLong())
+                    val weekLessons = (0L..6L).flatMap { offset ->
+                        loadLessons(account, monday.plusDays(offset))
+                    }
+                    val lessons = weekLessons.filter { it.date == DateTools.format(today) }
+                    val announcements = announcementsRepo.load()
                     _data.value = OrbitaUiData(
                         subjects = subjects,
                         lessons = lessons,
+                        weekLessons = weekLessons,
+                        announcements = announcements,
                         loading = false,
                         periodLabel = current?.name.orEmpty().ifBlank { "Текущий период" },
                     )
@@ -291,6 +316,43 @@ class OrbitaViewModel : ViewModel() {
         }.getOrDefault(emptyList())
     }
 
+    /** Загружает уроки на неделю с понедельника [monday] (7 дней). */
+    fun loadWeek(monday: kotlinx.datetime.LocalDate) {
+        val account = auth.activeAccount.value ?: return
+        if (account.guid == DemoConfig.GUID) return
+        viewModelScope.launch {
+            val list = (0L..6L).flatMap { offset ->
+                loadLessons(account, monday.plusDays(offset))
+            }
+            if (list.isNotEmpty()) {
+                _data.value = _data.value.copy(
+                    weekLessons = list,
+                    lessons = list.filter { it.date == DateTools.todayString() },
+                )
+            }
+        }
+    }
+
+    fun toggleHomeworkDone(lessonId: String) {
+        val current = _data.value.homeworkDone
+        val next = if (lessonId in current) current - lessonId else current + lessonId
+        _data.value = _data.value.copy(homeworkDone = next)
+    }
+
+    fun addNote(title: String, text: String) {
+        val cleanTitle = title.trim().ifBlank { "Заметка" }
+        val note = UiNote(
+            id = "note-${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}",
+            title = cleanTitle,
+            text = text.trim(),
+        )
+        _data.value = _data.value.copy(notes = listOf(note) + _data.value.notes)
+    }
+
+    fun removeNote(id: String) {
+        _data.value = _data.value.copy(notes = _data.value.notes.filterNot { it.id == id })
+    }
+
     fun markSubjectSeen(subjectGuid: String) {
         _data.value = _data.value.copy(
             subjects = _data.value.subjects.map { item ->
@@ -335,7 +397,12 @@ class OrbitaViewModel : ViewModel() {
             )
         }
         return (pinned + sortedRest).map { item ->
-            item.copy(grades = item.grades.sortedByDescending { it.isNew })
+            val ordered = if (subjectSort == 1) {
+                item.grades.sortedBy { DateTools.parseDate(it.date)?.toEpochDays() ?: Int.MAX_VALUE }
+            } else {
+                item.grades.sortedByDescending { DateTools.parseDate(it.date)?.toEpochDays() ?: Int.MIN_VALUE }
+            }
+            item.copy(grades = ordered)
         }
     }
 

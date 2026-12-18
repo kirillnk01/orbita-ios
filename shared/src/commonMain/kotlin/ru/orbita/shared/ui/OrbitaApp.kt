@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
@@ -129,15 +130,9 @@ fun OrbitaApp() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        ),
-                    ),
-                ),
+                .background(MaterialTheme.colorScheme.background),
         ) {
+            WallpaperBackground(settings)
             when {
                 !settings.onboardingDone -> OnboardingScreen(vm = vm, settings = settings, onDone = vm::completeOnboarding)
                 account == null -> LoginScreen(vm = vm, accepted = privacyAccepted)
@@ -496,8 +491,9 @@ private fun MainShell(vm: OrbitaViewModel, account: Account, accounts: List<Acco
     val route = backStack?.destination?.route ?: "home"
     val tabs = listOf(
         TabItem("home", "Главная", Icons.Rounded.Home),
+        TabItem("schedule", "Дневник", Icons.Rounded.CalendarMonth),
         TabItem("grades", "Оценки", Icons.Rounded.Grade),
-        TabItem("schedule", "Расписание", Icons.Rounded.CalendarMonth),
+        TabItem("tools", "Инструменты", Icons.Rounded.Build),
         TabItem("more", "Ещё", Icons.Rounded.MoreHoriz),
     )
     val showTabs = tabs.any { it.route == route }
@@ -526,9 +522,25 @@ private fun MainShell(vm: OrbitaViewModel, account: Account, accounts: List<Acco
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             NavHost(navController = nav, startDestination = "home") {
-                composable("home") { HomeScreen(vm, account, onOpenGrades = { nav.navigate("grades") }) }
-                composable("grades") { GradesScreen(vm, settings) }
-                composable("schedule") { ScheduleScreen(vm) }
+                composable("home") {
+                    HomeTab(
+                        vm = vm,
+                        account = account,
+                        settings = settings,
+                        navigate = { route -> nav.navigate(route) { launchSingleTop = true } },
+                    )
+                }
+                composable("grades") {
+                    GradesTab(vm = vm, settings = settings, navigate = { route -> nav.navigate(route) })
+                }
+                composable("schedule") { ScheduleTab(vm) }
+                composable("tools") {
+                    ToolsTab(vm = vm, navigate = { route -> nav.navigate(route) })
+                }
+                composable("notes") { NotesTab(vm = vm, onBack = { nav.popBackStack() }) }
+                composable("search") {
+                    SearchTab(vm = vm, settings = settings, onBack = { nav.popBackStack() })
+                }
                 composable("more") {
                     MoreScreen(
                         vm = vm,
@@ -1186,6 +1198,32 @@ private fun SettingsScreen(vm: OrbitaViewModel, settings: AppSettings, onBack: (
             }
             if (settings.wallpaperUri.isNotBlank()) {
                 Text("Выбраны: ${settings.wallpaperUri}", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Размытие: ${settings.wallpaperBlur}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Slider(
+                    value = settings.wallpaperBlur.toFloat(),
+                    onValueChange = { raw ->
+                        vm.update {
+                            setWallpaper(settings.wallpaperUri, raw.roundToInt().coerceIn(0, 40), settings.wallpaperDim)
+                        }
+                    },
+                    valueRange = 0f..40f,
+                )
+                Text(
+                    "Затемнение: ${settings.wallpaperDim}%",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Slider(
+                    value = settings.wallpaperDim.toFloat(),
+                    onValueChange = { raw ->
+                        vm.update {
+                            setWallpaper(settings.wallpaperUri, settings.wallpaperBlur, raw.roundToInt().coerceIn(0, 85))
+                        }
+                    },
+                    valueRange = 0f..85f,
+                )
             }
             Text("Шрифт", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

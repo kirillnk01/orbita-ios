@@ -147,7 +147,15 @@ fun GradesScreen(
                 .thenByDescending { lastGradeDay(it) },
         )
     }
-    val orderedSummaries: List<SubjectSummary> = pinnedSummaries + orderedRest
+    val orderedSummaries: List<SubjectSummary> = (pinnedSummaries + orderedRest).map { summary ->
+        // «По названию» — оценки от старых к новым, «По новым» — свежие первыми.
+        val orderedGrades = if (subjectSort == 1) {
+            summary.grades.sortedBy { DateTools.parseDate(it.date)?.toEpochDay() ?: Long.MAX_VALUE }
+        } else {
+            summary.grades.sortedByDescending { DateTools.parseDate(it.date)?.toEpochDay() ?: Long.MIN_VALUE }
+        }
+        summary.copy(grades = orderedGrades)
+    }
     val hasNewGrades = orderedSummaries.any { it.hasNewGrades }
     val summaries: List<SubjectSummary> = if (!decoy) {
         orderedSummaries

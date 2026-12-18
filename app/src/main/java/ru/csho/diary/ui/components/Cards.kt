@@ -322,7 +322,7 @@ fun SubjectCard(
     onGradeClick: ((Grade) -> Unit)? = null,
 ) {
     val newCount = remember(grades) { grades.count { it.isNew } }
-    val displayGrades = remember(grades) { grades.sortedByDescending { it.isNew } }
+    val displayGrades = remember(grades) { grades }
     AppCard(
         modifier = modifier
             .fillMaxWidth()

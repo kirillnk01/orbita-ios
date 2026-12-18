@@ -59,4 +59,47 @@ object DateTools {
     }
 
     fun daysBetween(from: LocalDate, to: LocalDate): Long = (from.toEpochDays() - to.toEpochDays()).toLong()
+
+    fun mondayOf(date: LocalDate): LocalDate {
+        val index = (((date.toEpochDays() + 3) % 7) + 7) % 7
+        return date.minusDays(index)
+    }
+
+    fun dayIndex(date: LocalDate): Int = (((date.toEpochDays() + 3) % 7) + 7) % 7
+
+    fun weekdayName(date: LocalDate): String = when (dayIndex(date)) {
+        0 -> "Понедельник"
+        1 -> "Вторник"
+        2 -> "Среда"
+        3 -> "Четверг"
+        4 -> "Пятница"
+        5 -> "Суббота"
+        else -> "Воскресенье"
+    }
+
+    fun shortWeekday(date: LocalDate): String = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")[dayIndex(date)]
+
+    fun shortWeekdayByIndex(index: Int): String = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")[index.coerceIn(0, 6)]
+
+    fun monthNameGenitive(month: Int): String = listOf(
+        "января", "февраля", "марта", "апреля", "мая", "июня",
+        "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    )[(month - 1).coerceIn(0, 11)]
+
+    fun greeting(hour: Int): String = when (hour) {
+        in 5..11 -> "Доброе утро"
+        in 12..17 -> "Добрый день"
+        in 18..22 -> "Добрый вечер"
+        else -> "Доброй ночи"
+    }
 }
+
+fun kotlinx.datetime.LocalDate.plusDays(days: Int): kotlinx.datetime.LocalDate =
+    kotlinx.datetime.LocalDate.fromEpochDays(toEpochDays() + days)
+
+fun kotlinx.datetime.LocalDate.plusDays(days: Long): kotlinx.datetime.LocalDate = plusDays(days.toInt())
+
+fun kotlinx.datetime.LocalDate.minusDays(days: Int): kotlinx.datetime.LocalDate =
+    kotlinx.datetime.LocalDate.fromEpochDays(toEpochDays() - days)
+
+fun kotlinx.datetime.LocalDate.minusDays(days: Long): kotlinx.datetime.LocalDate = minusDays(days.toInt())
