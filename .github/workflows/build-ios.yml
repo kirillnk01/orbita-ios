@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :shared:linkReleaseFrameworkIosArm64 -Pkotlin.native.toolchain.enabled=false --no-daemon
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 -Pkotlin.native.toolchain.enabled=false --no-daemon -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
 
       - name: Build iOS app (unsigned)
         shell: bash
