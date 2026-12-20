@@ -117,7 +117,7 @@ class SettingsRepository {
             themeMode = prefs[Keys.themeMode] ?: 0,
             accentSeed = prefs[Keys.accentSeed] ?: 0xFFB57BFF.toInt(),
             fontStyle = prefs[Keys.fontStyle] ?: 0,
-            cornerStyle = prefs[Keys.cornerStyle] ?: 2,
+            cornerStyle = prefs[Keys.cornerStyle] ?: 0,
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
             subjectSort = prefs[Keys.subjectSort] ?: 1,

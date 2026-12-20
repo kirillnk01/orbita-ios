@@ -211,7 +211,7 @@ data class AppSettings(
     val themeMode: Int = 0,
     val accentSeed: Int = 0xFFB57BFF.toInt(),
     val fontStyle: Int = 0,
-    val cornerStyle: Int = 2,
+    val cornerStyle: Int = 0,
     val navStyle: Int = 0,
     /** Форма плашек оценок: 0 — круг, 1 — скруглённый квадрат, 2 — «печенька». */
     val gradeShape: Int = 2,

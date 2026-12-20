@@ -346,14 +346,13 @@ fun NavPanel(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier = Modifier) {
             val gap = 8.dp
             val padding = 12.dp
             val available = maxWidth - padding * 2 - gap * (items.size - 1).coerceAtLeast(0)
-            val itemWidth = (available / items.size.coerceAtLeast(1)).coerceIn(44.dp, 84.dp)
+            val itemWidth = (available / items.size.coerceAtLeast(1)).coerceIn(44.dp, 60.dp)
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(padding),
                 horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,

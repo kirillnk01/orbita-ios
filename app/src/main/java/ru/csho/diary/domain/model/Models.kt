@@ -40,6 +40,16 @@ data class Account(
                 else -> "Ученик"
             }
         }
+
+    /** Имя для приветствия: «Демин Алексей Сергеевич» → «Алексей». */
+    val firstName: String
+        get() = name.split(" ").filter { it.isNotBlank() }.let { parts ->
+            when {
+                parts.size >= 2 -> parts[1]
+                parts.isNotEmpty() -> parts[0]
+                else -> "друг"
+            }
+        }
 }
 
 @Immutable
@@ -201,7 +211,7 @@ data class AppSettings(
     val themeMode: Int = 0,
     val accentSeed: Int = 0xFFB57BFF.toInt(),
     val fontStyle: Int = 0,
-    val cornerStyle: Int = 2,
+    val cornerStyle: Int = 0,
     val navStyle: Int = 0,
     /** Форма плашек оценок: 0 — круг, 1 — скруглённый квадрат, 2 — «печенька». */
     val gradeShape: Int = 2,

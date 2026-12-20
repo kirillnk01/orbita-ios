@@ -120,8 +120,6 @@ fun SubjectDetailScreen(
             "Лог UI: ${grades.map { it.value }}",
         )
     }
-    val totals by remember(vm, guid) { vm.subjectTotals(guid) }
-        .collectAsStateWithLifecycle(emptyList())
     val sync by vm.sync.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
@@ -351,25 +349,6 @@ fun SubjectDetailScreen(
                                     icon = Icons.Rounded.Settings,
                                     onClick = { edit = true },
                                     modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-
-                        item(key = "totals_header") { SectionHeader(title = "Итоговые за периоды") }
-                        if (totals.isEmpty()) {
-                            item(key = "totals_empty") {
-                                Text(
-                                    "Итоговые оценки ещё не опубликованы.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = Spacing.screen),
-                                )
-                            }
-                        } else {
-                            itemsIndexed(totals) { _, total ->
-                                PeriodTotalRow(
-                                    total,
-                                    Modifier.padding(horizontal = Spacing.screen),
                                 )
                             }
                         }

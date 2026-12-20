@@ -125,6 +125,70 @@ object Palettes {
             surfaceVariant = Color(0xFFD3D8E3), onSurface = Color(0xFF171A22),
             darkPrimary = Color(0xFFC3CAD9),
         ),
+        Palette(
+            id = "cherry", name = "Вишня", swatch = Color(0xFFD81B60),
+            primary = Color(0xFFB0124C), primaryContainer = Color(0xFFFFD9E3),
+            secondary = Color(0xFF7A4DD0), tertiary = Color(0xFF8FD3FF),
+            background = Color(0xFFFFEEF3), surface = Color(0xFFFFF8FA),
+            surfaceVariant = Color(0xFFF6D2DE), onSurface = Color(0xFF3E0718),
+            darkPrimary = Color(0xFFFFB0C9),
+        ),
+        Palette(
+            id = "teal", name = "Бирюза", swatch = Color(0xFF00838F),
+            primary = Color(0xFF006A75), primaryContainer = Color(0xFFA6EFF4),
+            secondary = Color(0xFF00796B), tertiary = Color(0xFFFFB59A),
+            background = Color(0xFFE3F5F7), surface = Color(0xFFF5FCFD),
+            surfaceVariant = Color(0xFFC3E8EC), onSurface = Color(0xFF002F35),
+            darkPrimary = Color(0xFF7FDCE6),
+        ),
+        Palette(
+            id = "indigo", name = "Индиго", swatch = Color(0xFF3949AB),
+            primary = Color(0xFF303F9F), primaryContainer = Color(0xFFD6DAFF),
+            secondary = Color(0xFF7B4EB8), tertiary = Color(0xFFFFB199),
+            background = Color(0xFFE8EAFF), surface = Color(0xFFF9F9FF),
+            surfaceVariant = Color(0xFFCDD2F5), onSurface = Color(0xFF101638),
+            darkPrimary = Color(0xFFB8C1FF),
+        ),
+        Palette(
+            id = "peach", name = "Персик", swatch = Color(0xFFFF8A65),
+            primary = Color(0xFFB84A25), primaryContainer = Color(0xFFFFD5C4),
+            secondary = Color(0xFFC74A8E), tertiary = Color(0xFF7FB8FF),
+            background = Color(0xFFFFEDE4), surface = Color(0xFFFFF8F4),
+            surfaceVariant = Color(0xFFFFD8C9), onSurface = Color(0xFF3D1608),
+            darkPrimary = Color(0xFFFFB59C),
+        ),
+        Palette(
+            id = "lime", name = "Лайм", swatch = Color(0xFF7CB342),
+            primary = Color(0xFF4F7A12), primaryContainer = Color(0xFFD6F2A8),
+            secondary = Color(0xFF2E7D5B), tertiary = Color(0xFF8FD3FF),
+            background = Color(0xFFF0F8E1), surface = Color(0xFFFAFDF4),
+            surfaceVariant = Color(0xFFDCEBC3), onSurface = Color(0xFF1A2A05),
+            darkPrimary = Color(0xFFB5E07A),
+        ),
+        Palette(
+            id = "cocoa", name = "Какао", swatch = Color(0xFF6D4C41),
+            primary = Color(0xFF5D4037), primaryContainer = Color(0xFFEDD2C8),
+            secondary = Color(0xFF8B5A2B), tertiary = Color(0xFF8FB8FF),
+            background = Color(0xFFF5EBE6), surface = Color(0xFFFDF8F6),
+            surfaceVariant = Color(0xFFE4D3CC), onSurface = Color(0xFF2C1A14),
+            darkPrimary = Color(0xFFD9B5A7),
+        ),
+        Palette(
+            id = "sky", name = "Небо", swatch = Color(0xFF29B6F6),
+            primary = Color(0xFF0277BD), primaryContainer = Color(0xFFBFE6FF),
+            secondary = Color(0xFF00897B), tertiary = Color(0xFFFFB199),
+            background = Color(0xFFE4F4FF), surface = Color(0xFFF6FBFF),
+            surfaceVariant = Color(0xFFC5E3F7), onSurface = Color(0xFF05263A),
+            darkPrimary = Color(0xFF8FD4FF),
+        ),
+        Palette(
+            id = "violet", name = "Фиалка", swatch = Color(0xFF8E24AA),
+            primary = Color(0xFF7B1FA2), primaryContainer = Color(0xFFEED0FF),
+            secondary = Color(0xFFB0489A), tertiary = Color(0xFF8FD3FF),
+            background = Color(0xFFF8EAFF), surface = Color(0xFFFDF8FF),
+            surfaceVariant = Color(0xFFE8D2F3), onSurface = Color(0xFF2C0A3A),
+            darkPrimary = Color(0xFFDCA9F5),
+        ),
     )
 
     fun byId(id: String): Palette = all.firstOrNull { it.id == id } ?: all.first()
@@ -171,7 +235,8 @@ fun appColorScheme(seed: Int, dark: Boolean, amoled: Boolean = false): ColorSche
         // фиолетовым, и на «Лесе» или «Тёмно-синем» экран оставался
         // фиолетовым.
         val canvas = if (amoled) Color.Black else lerp(Color(0xFF120A18), p.primary, 0.30f)
-        val card = if (amoled) Color(0xFF0C0C0C) else lerp(Color(0xFF050208), p.primary, 0.10f)
+        // Карточки чуть светлее фона: раньше они были темнее и «проваливались».
+        val card = if (amoled) Color(0xFF141414) else lerp(canvas, p.darkPrimary, 0.08f)
         val onBg = lerp(Color.White, p.darkPrimary, 0.08f)
         darkColorScheme(
             primary = p.darkPrimary,
@@ -255,3 +320,44 @@ fun appColorScheme(seed: Int, dark: Boolean, amoled: Boolean = false): ColorSche
 
 /** Проверка, что палитра действительно изменилась: используется в диагностике. */
 fun ColorScheme.signature(): Int = abs(primary.toArgb() xor background.toArgb())
+
+/**
+ * Единая семантика оценок: 5 — зелёный, 4 — салатовый, 3 — оранжевый, 2 — красный.
+ * Цвета фиксированные, чтобы оценка читалась одинаково в любой палитре.
+ */
+object GradeColors {
+    val five = Color(0xFF35D07F)
+    val four = Color(0xFFA4DE4F)
+    val three = Color(0xFFFFA726)
+    val two = Color(0xFFFF5C5C)
+
+    val onFive = Color(0xFF04240F)
+    val onFour = Color(0xFF102600)
+    val onThree = Color(0xFF2C1500)
+    val onTwo = Color(0xFF2A0200)
+
+    fun container(value: Int): Color = when (value) {
+        5 -> five
+        4 -> four
+        3 -> three
+        2, 1 -> two
+        else -> Color(0xFF6B6B6B)
+    }
+
+    fun onContainer(value: Int): Color = when (value) {
+        5 -> onFive
+        4 -> onFour
+        3 -> onThree
+        2, 1 -> onTwo
+        else -> Color.White
+    }
+
+    /** Цвет среднего балла по той же шкале; для светлой темы — темнее. */
+    fun average(average: Double, dark: Boolean = true): Color = when {
+        average >= 4.5 -> if (dark) five else Color(0xFF1B8A4B)
+        average >= 3.5 -> if (dark) four else Color(0xFF5E8C00)
+        average >= 2.5 -> if (dark) three else Color(0xFFC76A00)
+        average > 0 -> if (dark) two else Color(0xFFC62828)
+        else -> Color(0xFF9E9E9E)
+    }
+}

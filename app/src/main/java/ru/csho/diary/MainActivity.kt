@@ -194,11 +194,11 @@ class MainActivity : FragmentActivity() {
 
 private data class TabSpec(val route: Route, val label: String, val icon: ImageVector)
 
+// Четыре таба: инструменты и сервисы живут внутри «Ещё» как ровная сетка.
 private val tabs = listOf(
     TabSpec(Route.Home, "Главная", Icons.Rounded.Home),
     TabSpec(Route.Schedule, "Дневник", Icons.Rounded.CalendarMonth),
     TabSpec(Route.Grades, "Оценки", Icons.Rounded.Grade),
-    TabSpec(Route.Tools, "Инструменты", Icons.Rounded.Handyman),
     TabSpec(Route.More, "Ещё", Icons.Rounded.MoreHoriz),
 )
 
@@ -410,7 +410,6 @@ private fun AppRoot(
                                     labelsForSelectedOnly = false,
                                     modifier = Modifier
                                         .widthIn(max = 560.dp)
-                                        .fillMaxWidth()
                                         .testTag("nav_panel"),
                                 )
                             }

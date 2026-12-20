@@ -266,7 +266,6 @@ private fun AppRoot(
                                     labelsForSelectedOnly = false,
                                     modifier = Modifier
                                         .widthIn(max = 560.dp)
-                                        .fillMaxWidth()
                                         .testTag("nav_panel"),
                                 )
                             }
