@@ -66,6 +66,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
@@ -661,6 +663,8 @@ fun DonutChart(
                 // Зазор задаём углом и рисуем торцами Butt: круглые торцы
                 // выходили за сектор и перекрывали соседние дуги.
                 val gap = if (visible.size > 1) 3f else 0f
+                val inset = stroke / 2f
+                val arcSize = Size(size.width - stroke, size.height - stroke)
                 var start = -90f
                 visible.forEach { (_, data) ->
                     val sweep = data.first.toFloat() / total * 360f
@@ -669,6 +673,8 @@ fun DonutChart(
                         startAngle = start + gap / 2f,
                         sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
                         useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
                         style = Stroke(width = stroke, cap = StrokeCap.Butt),
                     )
                     start += sweep
@@ -713,11 +719,15 @@ fun ProgressRing(
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = strokeWidth.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
                 color = track,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
                 style = Stroke(stroke),
             )
             drawArc(
@@ -725,6 +735,8 @@ fun ProgressRing(
                 startAngle = -90f,
                 sweepAngle = 360f * progress.coerceIn(0f, 1f),
                 useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
                 style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }

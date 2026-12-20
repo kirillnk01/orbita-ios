@@ -35,7 +35,7 @@ object AppConfig {
     const val APP_FULL_NAME = "Электронный дневник"
     const val PRIVACY_URL = "https://chso.kirillnk.cc.cd/privacy.html"
     const val SUPPORT_URL = "https://github.com/kirillnk01/csho/issues"
-    const val USER_AGENT = "Orbita/33.05.12 (iOS; offline-first)"
+    const val USER_AGENT = "Orbita/33.12.12 (iOS; offline-first)"
     const val CONNECT_TIMEOUT_SECONDS = 9L
     const val CONNECT_TIMEOUT_MS = 9000L
     const val READ_TIMEOUT_SECONDS = 9L

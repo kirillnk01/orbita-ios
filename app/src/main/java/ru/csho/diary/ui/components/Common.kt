@@ -66,8 +66,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,6 +89,7 @@ import ru.csho.diary.core.DateTools
 import ru.csho.diary.core.FormatTools
 import ru.csho.diary.domain.model.AppSettings
 import ru.csho.diary.domain.model.SyncState
+import ru.csho.diary.ui.theme.GradeColors
 import ru.csho.diary.ui.theme.GradeShapeMorph
 import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.LocalWallpaper
@@ -266,13 +270,21 @@ fun AppCard(
     // обводок и теней — карточка выделяется только тоном поверхности.
     // Исключение — акцентная рамка для карточек с новыми оценками.
     val shape = MaterialTheme.shapes.extraLarge
+    val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // В тёмной теме карточка чуть светлее фона, с тонкой обводкой и лёгкой тенью.
+    val effectiveBorder = border ?: if (darkSurface) {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+    } else {
+        null
+    }
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val base = modifier
+        .then(if (darkSurface) Modifier.shadow(2.dp, shape, clip = false) else Modifier)
         .clip(shape)
         .background(container)
         .then(
-            if (border != null) {
-                Modifier.border(border, shape)
+            if (effectiveBorder != null) {
+                Modifier.border(effectiveBorder, shape)
             } else {
                 Modifier
             },
@@ -368,12 +380,10 @@ fun GradePill(
     // Оценки — фиксированные яркие плашки с тёмной цифрой. Цвета не берутся
     // из палитры темы: в тёмной схеме контейнеры тусклые, и «4» выглядела
     // ярче остальных.
-    val (container, content) = when (value) {
-        5 -> Color(0xFF35D07F) to Color(0xFF04240F)
-        4 -> Color(0xFFFFC53D) to Color(0xFF2A1B00)
-        3 -> Color(0xFFFF9A4D) to Color(0xFF2C1500)
-        2, 1 -> Color(0xFFFF6259) to Color(0xFF2A0200)
-        else -> scheme.surfaceVariant to scheme.onSurfaceVariant
+    val (container, content) = if (value in 1..5) {
+        GradeColors.container(value) to GradeColors.onContainer(value)
+    } else {
+        scheme.surfaceVariant to scheme.onSurfaceVariant
     }
     // Минимальный размер плашки оценки — 44.dp (Material 3 touch target).
     val size = if (compact) 44.dp else 52.dp
@@ -632,7 +642,8 @@ fun DonutChart(
     centerValue: String,
     modifier: Modifier = Modifier,
 ) {
-    val total = segments.sumOf { it.second.first }.coerceAtLeast(1)
+    val visible = segments.filter { it.second.first > 0 }
+    val total = visible.sumOf { it.second.first }.coerceAtLeast(1)
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -640,15 +651,22 @@ fun DonutChart(
         Box(modifier = Modifier.size(120.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val stroke = 14.dp.toPx()
+                // Зазор задаём углом и рисуем торцами Butt: круглые торцы
+                // выходили за сектор и перекрывали соседние дуги.
+                val gap = if (visible.size > 1) 3f else 0f
+                val inset = stroke / 2f
+                val arcSize = Size(size.width - stroke, size.height - stroke)
                 var start = -90f
-                segments.forEach { (_, data) ->
+                visible.forEach { (_, data) ->
                     val sweep = data.first.toFloat() / total * 360f
                     drawArc(
                         color = data.second,
-                        startAngle = start,
-                        sweepAngle = sweep - 2f,
+                        startAngle = start + gap / 2f,
+                        sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
                         useCenter = false,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Butt),
                     )
                     start += sweep
                 }
@@ -692,11 +710,15 @@ fun ProgressRing(
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = strokeWidth.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(
                 color = track,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
                 style = Stroke(stroke),
             )
             drawArc(
@@ -704,6 +726,8 @@ fun ProgressRing(
                 startAngle = -90f,
                 sweepAngle = 360f * progress.coerceIn(0f, 1f),
                 useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
                 style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }
@@ -787,8 +811,10 @@ fun PillButton(
     shape: Shape = MaterialTheme.shapes.pill,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val container = MaterialTheme.colorScheme.primaryContainer
-    val label = MaterialTheme.colorScheme.onPrimaryContainer
+    // Primary CTA: сплошная заливка primary, чтобы отличалась от тональных
+    // secondary-кнопок и активных фильтров.
+    val container = MaterialTheme.colorScheme.primary
+    val label = MaterialTheme.colorScheme.onPrimary
     Row(
         modifier = modifier
             .heightIn(min = 44.dp)
@@ -804,4 +830,11 @@ fun PillButton(
             rowScope.content()
         }
     }
+}
+
+/** Цвет среднего балла по единой шкале оценок (учитывает светлую/тёмную тему). */
+@Composable
+fun averageGradeColor(average: Double): Color {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return GradeColors.average(average, dark)
 }

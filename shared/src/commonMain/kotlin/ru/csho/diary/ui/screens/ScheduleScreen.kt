@@ -396,24 +396,6 @@ private fun LessonTimelineCard(
         onLongClick = onLongPress,
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Column(
-                modifier = Modifier.width(68.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    lesson.number.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    lesson.timeRange.ifBlank { lesson.timeBegin.ifBlank { "—" } },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
