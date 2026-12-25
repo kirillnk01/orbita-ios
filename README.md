@@ -27,5 +27,5 @@ iOS (только macOS):
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO
 ```
 
-Неподписанный `.ipa` собирается вручную или через GitHub Actions (`workflow_dispatch` с версией или пуш тега `v33.12.12-ios`).
+Неподписанный `.ipa` собирается вручную или через GitHub Actions (`workflow_dispatch` с версией или пуш тега `v36.15.02-ios`).
 Для установки через AltStore / SideStore используйте `altstore-source.json` из корня репозитория.

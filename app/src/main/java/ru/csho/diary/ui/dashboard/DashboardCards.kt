@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ import ru.csho.diary.domain.model.Lesson
 import ru.csho.diary.domain.model.Subject
 import ru.csho.diary.ui.components.AnimatedNumber
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.averageGradeColor
 import ru.csho.diary.ui.components.EmptyState
 import ru.csho.diary.ui.components.GradeBadge
 import ru.csho.diary.ui.components.GradeChangeBadge
@@ -274,7 +276,7 @@ fun StatsWidget(
         AnimatedNumber(
             value = ru.csho.diary.domain.GradeCalculator.format(average),
             style = MaterialTheme.typography.displayLarge,
-            color = onCard,
+            color = if (average > 0) averageGradeColor(average) else onCard,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -456,21 +458,63 @@ private fun HomeworkRow(lesson: Lesson, dayLabel: String, onOpen: () -> Unit) {
 fun RecentGradesWidget(
     grades: List<Grade>,
     onOpen: () -> Unit,
+    showReadButton: Boolean,
+    onMarkRead: () -> Unit,
 ) {
+    // Пустое состояние — компактная строка, а не большая карточка.
+    if (grades.isEmpty()) {
+        Surface(
+            onClick = onOpen,
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(Sizes.iconTile)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        DashboardCardType.RECENT_GRADES.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(Sizes.iconMd),
+                    )
+                }
+                Spacer(Modifier.width(Spacing.m))
+                Text(
+                    "Новые оценки",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "пока нет",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        return
+    }
     DashboardWidget(
         type = DashboardCardType.RECENT_GRADES,
         action = {
-            WidgetAction("Все", onOpen)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                if (showReadButton) WidgetAction("Прочитать", onMarkRead)
+                WidgetAction("Все", onOpen)
+            }
         },
     ) {
-        if (grades.isEmpty()) {
-            Text(
-                "Новых оценок нет",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            return@DashboardWidget
-        }
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             contentPadding = PaddingValues(end = Spacing.xs),
@@ -611,7 +655,7 @@ fun TrackedSubjectsWidget(
                     if (subject.average > 0) FormatTools.number(subject.average, 2) else "—",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
+                    color = if (subject.average > 0) averageGradeColor(subject.average) else scheme.onSurfaceVariant,
                 )
             }
         }
@@ -931,13 +975,41 @@ fun HolidayWidget(
                 )
             }
         }
-        Spacer(Modifier.height(Spacing.xs))
-        WavyHolidayProgress(
-            progress = progress,
+        Spacer(Modifier.height(Spacing.s))
+        // Явный прогресс-бар каникул вместо одной декоративной волны.
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(20.dp),
+                .height(8.dp)
+                .clip(MaterialTheme.shapes.pill),
+            color = scheme.primary,
+            trackColor = scheme.surfaceVariant,
         )
+        Spacer(Modifier.height(Spacing.xs))
+        val parts = range.split("–", "—", "-").map { it.trim() }.filter { it.isNotEmpty() }
+        val startLabel = parts.getOrNull(0).orEmpty()
+        val endLabel = parts.getOrNull(1).orEmpty()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (startLabel.isNotBlank()) {
+                Text(
+                    "Начало: $startLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (endLabel.isNotBlank()) {
+                Text(
+                    "Конец: $endLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

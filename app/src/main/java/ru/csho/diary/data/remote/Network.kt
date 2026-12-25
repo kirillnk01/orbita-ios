@@ -14,6 +14,42 @@ import ru.csho.diary.domain.model.Account
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** Сервер дневника ответил ошибкой (перегрузка, ошибка БД/PHP или HTML вместо JSON). */
+class DiaryServerException(message: String) : IOException(message)
+
+object ServerFailureDetector {
+    private val markers = listOf(
+        "PostgreSQL",
+        "No PostgreSQL link",
+        "SQLSTATE",
+        "pg_connect",
+        "PDOException",
+        "Fatal error",
+        "Uncaught Error",
+        "Twig",
+        "Unexpected operator",
+        "Произошла ошибка при обработке запроса",
+        "Stack trace",
+    )
+
+    fun findMarker(body: String): String? =
+        markers.firstOrNull { body.contains(it, ignoreCase = true) }
+
+    fun looksLikeHtml(body: String): Boolean {
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("<")) return true
+        val lower = trimmed.lowercase()
+        return lower.startsWith("<!doctype html") || lower.startsWith("<html")
+    }
+
+    fun isServerFailure(code: Int, body: String): Boolean {
+        if (code == 401 || code == 403) return findMarker(body) != null
+        if (code in setOf(500, 502, 503, 504)) return true
+        if (findMarker(body) != null) return true
+        return looksLikeHtml(body)
+    }
+}
+
 object AppJson {
     val instance = Json {
         ignoreUnknownKeys = true
@@ -97,6 +133,22 @@ class NetworkFactory {
         return result
     }
 
+    private val serverErrorInterceptor = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        val body = runCatching { response.peekBody(256L * 1024L).string() }.getOrDefault("")
+        if (ServerFailureDetector.isServerFailure(response.code, body)) {
+            val marker = ServerFailureDetector.findMarker(body)
+            val reason = marker ?: if (ServerFailureDetector.looksLikeHtml(body)) {
+                "HTML вместо JSON"
+            } else {
+                "HTTP ${response.code}"
+            }
+            response.close()
+            throw DiaryServerException("Сервер дневника: $reason")
+        }
+        response
+    }
+
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(AppConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -107,6 +159,7 @@ class NetworkFactory {
             .addInterceptor(headersInterceptor)
             .addInterceptor(retryInterceptor)
             .addInterceptor(NetworkLoggingInterceptor())
+            .addInterceptor(serverErrorInterceptor)
             .authenticator(authenticator)
             .build()
     }

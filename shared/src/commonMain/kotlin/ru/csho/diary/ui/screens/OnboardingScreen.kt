@@ -647,6 +647,26 @@ private fun AppearanceStep(
             )
         }
     }
+    Text("Прочтение новых оценок", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        listOf(false to "По кнопке", true to "Автоматически").forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = settings.autoMarkGradesRead == value,
+                onClick = { onUpdate { it.setAutoMarkGradesRead(value) } },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
+    Text(
+        if (settings.autoMarkGradesRead) {
+            "Новые оценки прочитаются сами при открытии экрана «Оценки»."
+        } else {
+            "Новые оценки остаются выделенными, пока вы не нажмёте «Прочитать»."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Text("Выделение новых оценок", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {

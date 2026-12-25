@@ -459,6 +459,8 @@ private fun HomeworkRow(lesson: Lesson, dayLabel: String, onOpen: () -> Unit) {
 fun RecentGradesWidget(
     grades: List<Grade>,
     onOpen: () -> Unit,
+    showReadButton: Boolean,
+    onMarkRead: () -> Unit,
 ) {
     // Пустое состояние — компактная строка, а не большая карточка.
     if (grades.isEmpty()) {
@@ -505,7 +507,13 @@ fun RecentGradesWidget(
     DashboardWidget(
         type = DashboardCardType.RECENT_GRADES,
         action = {
-            WidgetAction("Все", onOpen)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                if (showReadButton) WidgetAction("Прочитать", onMarkRead)
+                WidgetAction("Все", onOpen)
+            }
         },
     ) {
         LazyRow(

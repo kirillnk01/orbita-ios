@@ -282,6 +282,8 @@ data class AppSettings(
     val autoUpdateCheck: Boolean = true,
     /** Показывать средние баллы по четвертям и полугодиям на экране «Оценки». */
     val showPeriodAverages: Boolean = true,
+    /** Автоматически отмечать новые оценки прочитанными при открытии «Оценок». */
+    val autoMarkGradesRead: Boolean = false,
     /** Уведомления о новых и изменённых оценках. */
     val notificationsEnabled: Boolean = true,
     /** Время, после которого можно показывать уведомления об оценках. */

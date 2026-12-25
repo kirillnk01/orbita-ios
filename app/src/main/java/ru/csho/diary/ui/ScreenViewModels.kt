@@ -36,6 +36,7 @@ import ru.csho.diary.domain.model.PeriodKind
 import ru.csho.diary.domain.model.PeriodTotal
 import ru.csho.diary.domain.model.Subject
 import ru.csho.diary.domain.model.contains
+import ru.csho.diary.domain.model.displayName
 import ru.csho.diary.domain.model.kind
 import ru.csho.diary.domain.model.orderedPeriods
 import ru.csho.diary.domain.model.periodGroups
@@ -253,6 +254,11 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .map { it.subjectSort }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
+    /** Автоматически отмечать новые оценки прочитанными при открытии экрана. */
+    val autoMarkGradesRead: StateFlow<Boolean> = graph.settings.settings
+        .map { it.autoMarkGradesRead }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     fun setSubjectSort(value: Int) {
         viewModelScope.launch { graph.settings.setSubjectSort(value) }
     }
@@ -291,6 +297,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, PeriodKind.QUARTER)
 
     val sync = graph.diary.syncState
+    val serverOverloaded: StateFlow<Boolean> = graph.diary.serverOverloaded
     val online = graph.network.online
 
     private val _periodLoading = MutableStateFlow(false)
@@ -324,9 +331,8 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     fun ensureLoaded() {
         if (initialLoadStarted) return
         initialLoadStarted = true
-        // Сразу скрываем старый кэш: до прихода свежего ответа он может
-        // относиться к другому периоду и выглядеть «неполным».
-        clearing.value = true
+        // Stale-while-revalidate: если в Room уже есть оценки за период,
+        // показываем их сразу. Сетевой запрос идёт в фоне.
         _periodLoading.value = true
         viewModelScope.launch {
             try {
@@ -371,6 +377,8 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
                     }
                 }
                 graph.diary.refreshTotals()
+            } catch (error: Exception) {
+                DebugLogManager.log("Оценки/ошибка", "Загрузка оценок: ${error.message}")
             } finally {
                 _periodLoading.value = false
                 clearing.value = false
@@ -379,9 +387,13 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private suspend fun persistSelection(kind: Int, sysGuid: String) {
-        val current = graph.settings.current()
-        if (current.periodKind != kind) graph.settings.setPeriodKind(kind)
-        if (current.periodSysGuid != sysGuid) graph.settings.setPeriodSysGuid(sysGuid)
+        runCatching {
+            val current = graph.settings.current()
+            if (current.periodKind != kind) graph.settings.setPeriodKind(kind)
+            if (current.periodSysGuid != sysGuid) graph.settings.setPeriodSysGuid(sysGuid)
+        }.onFailure { error ->
+            DebugLogManager.log("Оценки/ошибка", "Сохранение периода: ${error.message}")
+        }
     }
 
     /**
@@ -420,10 +432,11 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         refreshPeriods: Boolean = true,
     ) {
         _periodLoading.value = true
-        clearing.value = true
         try {
             _periodLoad.value = graph.diary.loadPeriodMarks(period, refreshPeriods)
             graph.diary.refreshTotals()
+        } catch (error: Exception) {
+            DebugLogManager.log("Оценки/ошибка", "Загрузка периода: ${error.message}")
         } finally {
             _periodLoading.value = false
             clearing.value = false
@@ -432,12 +445,13 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
 
     private suspend fun loadYearMarksInternal() {
         _periodLoading.value = true
-        clearing.value = true
         // «Год» показывает все оценки — «белый список» четверти не нужен.
         _periodLoad.value = null
         try {
             graph.diary.refreshAllMarks()
             graph.diary.refreshTotals()
+        } catch (error: Exception) {
+            DebugLogManager.log("Оценки/ошибка", "Загрузка года: ${error.message}")
         } finally {
             _periodLoading.value = false
             clearing.value = false
@@ -456,6 +470,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     /** Pull-to-refresh: перечитать текущий выбранный период. */
     fun refreshCurrentPeriod() {
         viewModelScope.launch {
+          try {
             // Свежие границы периода, затем — оценки строго за них.
             graph.diary.refreshPeriods()
             val periods = graph.diary.periods().first().orderedPeriods()
@@ -480,6 +495,9 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
                 periodIndex.value = PeriodKind.ALL
                 loadYearMarksInternal()
             }
+          } catch (error: Exception) {
+            DebugLogManager.log("Оценки/ошибка", "Обновление периода: ${error.message}")
+          }
         }
     }
 
@@ -629,7 +647,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
                 periodIndex = if (resolvedIndex >= 0) resolvedIndex else -1,
                 activeKind = selectedPeriod?.kind() ?: PeriodKind.YEAR,
                 selectedPeriod = selectedPeriod,
-                periodLabel = selectedPeriod?.name ?: "весь год",
+                periodLabel = selectedPeriod?.displayName() ?: "весь год",
             )
         }
 
@@ -911,7 +929,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
             periodIndex = if (effectivePeriod == null) -1 else resolvedIndex,
             activeKind = effectivePeriod?.kind() ?: PeriodKind.YEAR,
             selectedPeriod = effectivePeriod,
-            periodLabel = effectivePeriod?.name ?: "весь год",
+            periodLabel = effectivePeriod?.displayName() ?: "весь год",
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GradesUiState())
 
@@ -922,7 +940,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     fun setPeriod(index: Int) {
         if (index < 0) {
             periodIndex.value = PeriodKind.ALL
-            viewModelScope.launch { persistSelection(PeriodKind.YEAR, "") }
+            viewModelScope.launch { runCatching { persistSelection(PeriodKind.YEAR, "") } }
             requestYearMarks()
             return
         }
@@ -930,7 +948,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         val periods = periodsSnapshot.value.orderedPeriods()
         val period = periods.getOrNull(index) ?: return
         periodIndex.value = index
-        viewModelScope.launch { persistSelection(period.kind(), period.sysGuid) }
+        viewModelScope.launch { runCatching { persistSelection(period.kind(), period.sysGuid) } }
         requestPeriodMarks(period)
     }
 
@@ -938,7 +956,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     fun selectKind(kind: Int) {
         if (kind == PeriodKind.YEAR) {
             periodIndex.value = PeriodKind.ALL
-            viewModelScope.launch { persistSelection(PeriodKind.YEAR, "") }
+            viewModelScope.launch { runCatching { persistSelection(PeriodKind.YEAR, "") } }
             requestYearMarks()
             return
         }
@@ -950,7 +968,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
             ?: candidates.lastOrNull { DateTools.parseDate(it.dateEnd)?.isBefore(today) == true }
             ?: candidates.first()
         periodIndex.value = periods.indexOf(target)
-        viewModelScope.launch { persistSelection(kind, target.sysGuid) }
+        viewModelScope.launch { runCatching { persistSelection(kind, target.sysGuid) } }
         requestPeriodMarks(target)
     }
 
@@ -1134,6 +1152,7 @@ class NotesViewModel(private val graph: AppGraph) : ViewModel() {
 }
 
 data class SearchHit(
+    val id: String,
     val title: String,
     val subtitle: String,
     val kind: String,
@@ -1155,19 +1174,41 @@ class ToolsViewModel(private val graph: AppGraph) : ViewModel() {
                     graph.diary.subjects(),
                 ) { grades, notes, subjects ->
                     val q = raw.lowercase()
-                    val fromSubjects = subjects.filter { it.name.lowercase().contains(q) }
-                        .map { SearchHit(it.name, "Предмет • средний ${it.average}", "Предмет", "subject/${it.subjectGuid}") }
-                    val fromNotes = notes.filter {
-                        it.title.lowercase().contains(q) || it.body.lowercase().contains(q)
-                    }.map {
-                        SearchHit(it.title, it.body.take(80), "Заметка", "note/${it.id}")
-                    }
-                    val fromGrades = grades.filter {
-                        it.subject.lowercase().contains(q) || it.typeName.lowercase().contains(q)
-                    }.take(20).map {
-                        SearchHit("${it.subject}: ${it.value}", it.typeName.ifBlank { it.date }, "Оценка", "grades")
-                    }
-                    (fromSubjects + fromNotes + fromGrades).take(40)
+                    runCatching {
+                        val fromSubjects = subjects.filter { it.name.lowercase().contains(q) }
+                            .map {
+                                SearchHit(
+                                    id = "subject:${it.subjectGuid}",
+                                    title = it.name,
+                                    subtitle = "Предмет • средний ${it.average}",
+                                    kind = "Предмет",
+                                    route = "subject/${it.subjectGuid}",
+                                )
+                            }
+                        val fromNotes = notes.filter {
+                            it.title.lowercase().contains(q) || it.body.lowercase().contains(q)
+                        }.map {
+                            SearchHit(
+                                id = "note:${it.id}",
+                                title = it.title,
+                                subtitle = it.body.take(80),
+                                kind = "Заметка",
+                                route = "note/${it.id}",
+                            )
+                        }
+                        val fromGrades = grades.filter {
+                            it.subject.lowercase().contains(q) || it.typeName.lowercase().contains(q)
+                        }.take(20).map {
+                            SearchHit(
+                                id = "grade:${it.id}",
+                                title = "${it.subject}: ${it.value}",
+                                subtitle = it.typeName.ifBlank { it.date },
+                                kind = "Оценка",
+                                route = "grades",
+                            )
+                        }
+                        (fromSubjects + fromNotes + fromGrades).distinctBy { it.id }.take(40)
+                    }.getOrElse { emptyList() }
                 }
             }
         }
@@ -1184,21 +1225,31 @@ class ToolsViewModel(private val graph: AppGraph) : ViewModel() {
                     return@flow
                 }
                 val today = DateTools.today()
-                val from = DateTools.format(today.minusDays(90))
-                val to = DateTools.format(today.plusDays(30))
+                val fromDate = today.minusDays(90)
+                val toDate = today.plusDays(30)
                 val account = graph.auth.currentBlocking()
                 val all = if (account == null) {
                     emptyList()
                 } else {
-                    graph.db.lessonDao().range(account.guid, from, to)
+                    runCatching {
+                        // Берём весь кэш и фильтруем даты в Kotlin: строковое
+                        // сравнение дат в SQL ломается на границе года.
+                        graph.db.lessonDao().range(account.guid, "01.01.2000", "31.12.2100")
+                    }.getOrElse { emptyList() }
                 }
                 val q = raw.lowercase()
                 emit(
-                    all.filter {
-                        it.subject.lowercase().contains(q) ||
-                            it.homework.lowercase().contains(q) ||
-                            it.topic.lowercase().contains(q)
-                    }.map { it.toDomainLite() }.take(60),
+                    runCatching {
+                        all.filter { entity ->
+                            val date = DateTools.parseDate(entity.date)
+                            val inRange = date == null || (date >= fromDate && date <= toDate)
+                            inRange && (
+                                entity.subject.lowercase().contains(q) ||
+                                    entity.homework.lowercase().contains(q) ||
+                                    entity.topic.lowercase().contains(q)
+                                )
+                        }.map { it.toDomainLite() }.take(60)
+                    }.getOrElse { emptyList() },
                 )
             }
         }

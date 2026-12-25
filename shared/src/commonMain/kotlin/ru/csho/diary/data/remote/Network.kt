@@ -30,6 +30,42 @@ import ru.csho.diary.data.remote.dto.TimetableDayDto
 import ru.csho.diary.domain.model.Account
 import ru.orbita.shared.platform.createPlatformHttpClient
 
+/** Сервер дневника ответил ошибкой (перегрузка, ошибка БД/PHP или HTML вместо JSON). */
+class DiaryServerException(message: String) : Exception(message)
+
+object ServerFailureDetector {
+    private val markers = listOf(
+        "PostgreSQL",
+        "No PostgreSQL link",
+        "SQLSTATE",
+        "pg_connect",
+        "PDOException",
+        "Fatal error",
+        "Uncaught Error",
+        "Twig",
+        "Unexpected operator",
+        "Произошла ошибка при обработке запроса",
+        "Stack trace",
+    )
+
+    fun findMarker(body: String): String? =
+        markers.firstOrNull { body.contains(it, ignoreCase = true) }
+
+    fun looksLikeHtml(body: String): Boolean {
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("<")) return true
+        val lower = trimmed.lowercase()
+        return lower.startsWith("<!doctype html") || lower.startsWith("<html")
+    }
+
+    fun isServerFailure(code: Int, body: String): Boolean {
+        if (code == 401 || code == 403) return findMarker(body) != null
+        if (code in setOf(500, 502, 503, 504)) return true
+        if (findMarker(body) != null) return true
+        return looksLikeHtml(body)
+    }
+}
+
 object AppJson {
     val instance: Json = Json {
         ignoreUnknownKeys = true
@@ -101,7 +137,23 @@ class NetworkFactory {
                     refreshed = true
                     if (refreshHook?.invoke() == true) continue
                 }
+                if (ServerFailureDetector.isServerFailure(status, text)) {
+                    if (attempt < AppConfig.MAX_RETRIES) {
+                        attempt++
+                        delay(250L * attempt)
+                        continue
+                    }
+                    val marker = ServerFailureDetector.findMarker(text)
+                    val reason = marker ?: if (ServerFailureDetector.looksLikeHtml(text)) {
+                        "HTML вместо JSON"
+                    } else {
+                        "HTTP $status"
+                    }
+                    throw DiaryServerException("Сервер дневника: $reason")
+                }
                 return AppJson.instance.parseToJsonElement(text)
+            } catch (error: DiaryServerException) {
+                throw error
             } catch (error: Exception) {
                 if (attempt < AppConfig.MAX_RETRIES) {
                     attempt++

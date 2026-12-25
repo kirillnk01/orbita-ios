@@ -44,8 +44,8 @@ object AppConfig {
     const val PRIVACY_URL = "https://chso.kirillnk.cc.cd/privacy.html"
     const val SUPPORT_URL = "https://github.com/kirillnk01/csho/issues"
     const val USER_AGENT = "CshoDiary/1.0 (Android; offline-first)"
-    const val CONNECT_TIMEOUT_SECONDS = 9L
-    const val READ_TIMEOUT_SECONDS = 9L
+    const val CONNECT_TIMEOUT_SECONDS = 8L
+    const val READ_TIMEOUT_SECONDS = 10L
     const val MAX_RETRIES = 2
     const val DB_NAME = "csho.db"
     const val SETTINGS_NAME = "csho_settings"

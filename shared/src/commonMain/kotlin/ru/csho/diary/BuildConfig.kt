@@ -5,6 +5,6 @@ object BuildConfig {
     const val SHOW_NOTIFICATION_BANNER = false
     const val SHOW_UPDATE_CARD = false
     const val ALLOW_UPDATE_DEEPLINK = false
-    const val VERSION_NAME = "33.12.12"
-    const val VERSION_CODE = 331212
+    const val VERSION_NAME = "36.15.02"
+    const val VERSION_CODE = 331213
 }

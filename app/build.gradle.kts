@@ -23,8 +23,8 @@ android {
         applicationId = "ru.csho.diary"
         minSdk = 26
         targetSdk = 35
-        versionCode = 331212
-        versionName = "33.12.12"
+        versionCode = 331213
+        versionName = "36.15.02"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         ksp {

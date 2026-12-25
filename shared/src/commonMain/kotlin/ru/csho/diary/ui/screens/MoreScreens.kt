@@ -1044,6 +1044,35 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = Spacing.screen),
         )
 
+        SectionHeader(title = "Прочтение новых оценок")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            container = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                "Как отмечать новые оценки",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (settings.autoMarkGradesRead) {
+                    "Автоматически — новые оценки прочитаются сами при открытии экрана «Оценки»."
+                } else {
+                    "По кнопке — новые оценки остаются выделенными до нажатия «Прочитать»."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.s))
+            ChoiceChips(
+                options = listOf(0 to "По кнопке", 1 to "Автоматически"),
+                selected = if (settings.autoMarkGradesRead) 1 else 0,
+                onSelect = { value -> vm.update { it.setAutoMarkGradesRead(value == 1) } },
+            )
+        }
+
         SectionHeader(title = "Выделение новых оценок")
         AppCard(
             modifier = Modifier

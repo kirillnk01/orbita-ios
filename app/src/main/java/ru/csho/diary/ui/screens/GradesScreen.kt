@@ -40,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +76,7 @@ import ru.csho.diary.data.remote.DebugLogManager
 import ru.csho.diary.domain.GradeCalculator
 import ru.csho.diary.domain.model.Grade
 import ru.csho.diary.domain.model.PeriodKind
+import ru.csho.diary.domain.model.accusativeName
 import ru.csho.diary.domain.model.shortTitle
 import ru.csho.diary.ui.GradesUiState
 import ru.csho.diary.ui.GradesViewModel
@@ -85,6 +87,7 @@ import ru.csho.diary.ui.weightedAverageOf
 import ru.csho.diary.ui.components.AnimatedNumber
 import ru.csho.diary.ui.components.BarChart
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.averageGradeColor
 import ru.csho.diary.ui.components.BouncyFilterChip
 import ru.csho.diary.ui.components.GradeDetailSheet
 import ru.csho.diary.ui.components.EmptyState
@@ -93,6 +96,7 @@ import ru.csho.diary.ui.components.LoadingBlock
 import ru.csho.diary.ui.components.SectionHeader
 import ru.csho.diary.ui.components.SkeletonList
 import ru.csho.diary.ui.components.SubjectCard
+import ru.csho.diary.ui.theme.GradeColors
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.pill
 
@@ -108,6 +112,8 @@ fun GradesScreen(
     val sync by vm.sync.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
     val periodLoading by vm.periodLoading.collectAsStateWithLifecycle()
+    val serverOverloaded by vm.serverOverloaded.collectAsStateWithLifecycle()
+    val autoMarkGradesRead by vm.autoMarkGradesRead.collectAsStateWithLifecycle()
     val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
     val subjectSort by vm.subjectSort.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
@@ -123,8 +129,6 @@ fun GradesScreen(
         vm.ensureLoaded()
     }
 
-    val filterOptions = if (decoy) listOf(0 to "Все", 3 to "Хорошие")
-    else listOf(0 to "Все", 1 to "Новые", 2 to "Проблемные", 3 to "Хорошие")
     val sortOptions = listOf(1 to "По названию", 0 to "По новым")
 
     // В безопасном режиме показываем только хорошие оценки, поэтому из
@@ -157,6 +161,10 @@ fun GradesScreen(
         summary.copy(grades = orderedGrades)
     }
     val hasNewGrades = orderedSummaries.any { it.hasNewGrades }
+    // Автоматический режим: новые оценки читаются сами при открытии экрана.
+    LaunchedEffect(autoMarkGradesRead, hasNewGrades) {
+        if (autoMarkGradesRead && hasNewGrades) vm.markSeen()
+    }
     val summaries: List<SubjectSummary> = if (!decoy) {
         orderedSummaries
     } else {
@@ -207,13 +215,31 @@ fun GradesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "Оценки",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (hasNewGrades) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Оценки",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                if ((periodLoading || sync.syncing) && !serverOverloaded) {
+                                    Spacer(Modifier.width(8.dp))
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            }
+                            if (serverOverloaded) {
+                                Text(
+                                    "• сервер дневника перегружен (показан кэш)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        if (hasNewGrades && !autoMarkGradesRead) {
                             TextButton(
                                 onClick = { vm.markSeen() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -315,7 +341,7 @@ fun GradesScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("grades_list"),
-                        contentPadding = PaddingValues(bottom = Spacing.xxl),
+                        contentPadding = PaddingValues(bottom = Spacing.xxl + 64.dp),
                         verticalArrangement = Arrangement.spacedBy(Spacing.m),
                     ) {
                     item(key = "hero") { GradesHero(state, showPeriodAverages) }
@@ -328,24 +354,6 @@ fun GradesScreen(
                         )
                     }
 
-                    item(key = "filters") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = Spacing.screen),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                        ) {
-                            items(filterOptions, key = { it.first }) { option ->
-                                BouncyFilterChip(
-                                    selected = state.filter == option.first,
-                                    border = null,
-                                    onClick = { vm.setFilter(option.first) },
-                                    shape = MaterialTheme.shapes.pill,
-                                    colors = gradeChipColors(),
-                                    label = { Text(option.second) },
-                                )
-                            }
-                        }
-                    }
-
                     item(key = "subjects_header") {
                         SectionHeader(title = "Предметы")
                     }
@@ -354,11 +362,11 @@ fun GradesScreen(
                         item(key = "subjects_empty") {
                             // Пока период грузится, «Оценок нет» — это ложь.
                             if (periodLoading) {
-                                LoadingBlock(text = "Загружаем ${state.periodLabel}…")
+                                LoadingBlock(text = "Загружаем оценки…")
                             } else {
                                 EmptyState(
                                     title = "Оценок пока нет",
-                                    message = "За ${state.periodLabel} оценок нет. " +
+                                    message = "За выбранный период оценок нет. " +
                                         "Выберите другой период или проверьте, что дневник обновился.",
                                 )
                             }
@@ -492,7 +500,7 @@ fun PeriodSwitcher(
     val semesterMode = state.activeKind == PeriodKind.SEMESTER &&
         (group?.periods?.size ?: 0) in 1..3
 
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         if (kinds.size > 1) {
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
@@ -508,7 +516,7 @@ fun PeriodSwitcher(
                             Text(
                                 kindLabel(kind, groups.firstOrNull { it.kind == kind }?.title),
                                 maxLines = 1,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         },
                     )
@@ -535,7 +543,7 @@ fun PeriodSwitcher(
                             Text(
                                 semesterTitle(index, period.shortTitle()),
                                 maxLines = 1,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         },
                         colors = SegmentedButtonDefaults.colors(
@@ -624,7 +632,7 @@ private fun GradesHero(state: GradesUiState, showPeriodAverages: Boolean) {
                     )
                     Text(
                         buildString {
-                            append("за ${state.periodLabel}")
+                            append(state.selectedPeriod?.accusativeName() ?: "за весь год")
                             if (count > 0) {
                                 append(" · ")
                                 append(count)
@@ -743,10 +751,12 @@ private fun CountChip(
     label: String,
     count: Int,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val value = label.toIntOrNull() ?: 0
+    val container = GradeColors.container(value)
+    val content = GradeColors.onContainer(value)
     Surface(
         shape = MaterialTheme.shapes.pill,
-        color = scheme.surfaceContainerHigh,
+        color = container,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.m, vertical = 6.dp),
@@ -755,15 +765,19 @@ private fun CountChip(
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                color = content,
             )
-            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                " · ",
+                style = MaterialTheme.typography.labelLarge,
+                color = content.copy(alpha = 0.7f),
+            )
             AnimatedNumber(
                 value = count.toString(),
                 style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
+                color = content,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -778,17 +792,13 @@ fun averageToMark(average: Double): Int = when {
 }
 
 @Composable
-fun averageColor(average: Double) = when {
-    average >= 4.5 -> MaterialTheme.colorScheme.primary
-    average >= 3.5 -> MaterialTheme.colorScheme.secondary
-    average >= 2.5 -> MaterialTheme.colorScheme.tertiary
-    else -> MaterialTheme.colorScheme.error
-}
+fun averageColor(average: Double) = averageGradeColor(average)
 
 @Composable
 private fun gradeChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    selectedContainerColor = MaterialTheme.colorScheme.primary,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    // Активный фильтр — тональный secondaryContainer, а не primary CTA.
+    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
 )

@@ -96,6 +96,10 @@ class DiaryRepository(
     private val _syncState = MutableStateFlow(SyncState())
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
+    /** true, если последний запрос оценок упал из-за сбоя сервера (показан кэш). */
+    private val _serverOverloaded = MutableStateFlow(false)
+    val serverOverloaded: StateFlow<Boolean> = _serverOverloaded.asStateFlow()
+
     /** Кэш «ДЗ на следующий урок», чтобы не дёргать сеть на каждую рекомпозицию. */
     private val nextHomeworkCache = mutableMapOf<String, String?>()
     private val nextHomeworkCacheMutex = Mutex()
@@ -707,17 +711,33 @@ class DiaryRepository(
             .ifEmpty { periods }
 
         var success = false
+        var anyFailure = false
         var subjects = 0
         var marks = 0
         val collected = mutableListOf<SubjectMarksDto>()
         chosen.forEach { period ->
             val from = DateTools.parseDate(period.dateBegin) ?: return@forEach
             val to = DateTools.parseDate(period.dateEnd) ?: return@forEach
-            val parsed = fetchMarks(account, from, to) ?: return@forEach
+            val fetched = fetchMarks(account, from, to)
+            if (fetched == null) {
+                anyFailure = true
+                return@forEach
+            }
+            val parsed = fetched
             if (parsed.isEmpty()) return@forEach
             subjects += parsed.size
             marks += parsed.sumOf { it.marks.size }
             collected += parsed
+        }
+
+        // Если хотя бы один период не загрузился из-за сбоя сервера,
+        // не перезаписываем кэш частичным ответом.
+        if (anyFailure) {
+            DebugLogManager.log(
+                "Оценки/ошибка",
+                "Часть периодов не загружена — локальный кэш не изменён",
+            )
+            return false
         }
 
         // Пишем ОДНИМ батчем за весь год: так средний балл предмета
@@ -825,8 +845,17 @@ class DiaryRepository(
                 Log.d("API_DEBUG", "Response: ${maskSensitiveData(root.toString())}")
             }
             val parsed = MarksParser.parseMarksResponse(root)
-            val subjects = parsed?.size ?: 0
-            val marks = parsed?.sumOf { it.marks.size } ?: 0
+            if (parsed == null) {
+                _serverOverloaded.value = true
+                DebugLogManager.log(
+                    "Оценки/ошибка",
+                    "Сервер вернул ошибку в ответе marksbyperiod",
+                )
+                return null
+            }
+            _serverOverloaded.value = false
+            val subjects = parsed.size
+            val marks = parsed.sumOf { it.marks.size }
             if (BuildConfig.DEBUG) {
                 Log.d(
                     "API_DEBUG",
@@ -851,6 +880,7 @@ class DiaryRepository(
             )
             parsed
         } catch (error: Exception) {
+            _serverOverloaded.value = true
             Log.e(
                 "API_DEBUG",
                 "marksbyperiod failed for ${DateTools.format(from)}..${DateTools.format(to)}",
@@ -883,6 +913,9 @@ class DiaryRepository(
         from: LocalDate,
         to: LocalDate,
     ): Set<String> = marksPersistMutex.withLock {
+        // Защита от кривых ответов сервера: пустой список не должен
+        // перезатирать локальный кэш оценок.
+        if (parsed.isEmpty()) return@withLock emptySet()
         // Запрос за четверть не должен затирать средний балл за год.
         val coversYear = to.toEpochDays() - from.toEpochDays() >= 180
         val now = DateTools.nowMillis()

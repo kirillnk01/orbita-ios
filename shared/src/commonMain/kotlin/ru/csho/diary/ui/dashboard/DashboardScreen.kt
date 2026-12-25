@@ -434,6 +434,8 @@ fun DashboardScreen(
                                     onPickSubjects = { pickingSubjects = true },
                                     navigate = navigate,
                                     onOpenLesson = { selected = it },
+                                    showReadGrades = !settings.autoMarkGradesRead,
+                                    onMarkGradesRead = { vm.markGradesSeen() },
                                 )
                             }
                         }
@@ -492,6 +494,8 @@ private fun DashboardCardBody(
     onPickSubjects: () -> Unit,
     navigate: (String) -> Unit,
     onOpenLesson: (Lesson) -> Unit,
+    showReadGrades: Boolean,
+    onMarkGradesRead: () -> Unit,
 ) {
     when (type) {
         DashboardCardType.NEXT_LESSON -> NextLessonWidget(
@@ -519,6 +523,8 @@ private fun DashboardCardBody(
         DashboardCardType.RECENT_GRADES -> RecentGradesWidget(
             grades = grades,
             onOpen = { navigate("grades") },
+            showReadButton = showReadGrades && grades.isNotEmpty(),
+            onMarkRead = onMarkGradesRead,
         )
 
         DashboardCardType.TODAY_SCHEDULE -> TodayScheduleWidget(

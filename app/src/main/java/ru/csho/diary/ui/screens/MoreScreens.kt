@@ -241,6 +241,7 @@ fun MoreScreen(
             }
 
             SectionHeader(title = "Учёба")
+            // Ровная сетка 2 × 4: восемь плиток одинакового размера.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -249,7 +250,6 @@ fun MoreScreen(
             ) {
                 MiniAction("Заметки", Icons.Rounded.EditNote, Modifier.weight(1f)) { navigate("notes") }
                 MiniAction("Учителя", Icons.Rounded.Groups, Modifier.weight(1f)) { navigate("teachers") }
-                MiniAction("Архив", Icons.Rounded.Inventory2, Modifier.weight(1f)) { navigate("archive") }
             }
             Spacer(Modifier.height(Spacing.s))
             Row(
@@ -258,7 +258,16 @@ fun MoreScreen(
                     .padding(horizontal = Spacing.screen),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
+                MiniAction("Архив", Icons.Rounded.Inventory2, Modifier.weight(1f)) { navigate("archive") }
                 MiniAction("Поиск", Icons.Rounded.Search, Modifier.weight(1f)) { navigate("search") }
+            }
+            Spacer(Modifier.height(Spacing.s))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.screen),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
                 MiniAction("Аналитика", Icons.Rounded.AutoGraph, Modifier.weight(1f)) { navigate("analytics") }
                 MiniAction("Виджеты", Icons.Rounded.Widgets, Modifier.weight(1f)) { navigate("widgets") }
             }
@@ -572,15 +581,16 @@ private fun MiniAction(
             modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // Единая подложка под иконки: StickerBadge 46 dp, primaryContainer.
             ru.csho.diary.ui.components.StickerBadge(
-                size = 42.dp,
+                size = Sizes.iconTileLarge,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -628,18 +638,15 @@ private fun SettingsRow(
                 null
             },
             leadingContent = {
-                Box(
-                    modifier = Modifier
-                        .size(Sizes.iconTile)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center,
+                ru.csho.diary.ui.components.StickerBadge(
+                    size = Sizes.iconTileLarge,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Icon(
                         icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(Sizes.iconMd),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             },
@@ -1058,6 +1065,35 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Spacing.screen),
         )
+
+        SectionHeader(title = "Прочтение новых оценок")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            container = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                "Как отмечать новые оценки",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (settings.autoMarkGradesRead) {
+                    "Автоматически — новые оценки прочитаются сами при открытии экрана «Оценки»."
+                } else {
+                    "По кнопке — новые оценки остаются выделенными до нажатия «Прочитать»."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.s))
+            ChoiceChips(
+                options = listOf(0 to "По кнопке", 1 to "Автоматически"),
+                selected = if (settings.autoMarkGradesRead) 1 else 0,
+                onSelect = { value -> vm.update { it.setAutoMarkGradesRead(value == 1) } },
+            )
+        }
 
         SectionHeader(title = "Выделение новых оценок")
         AppCard(

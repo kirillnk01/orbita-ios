@@ -161,7 +161,7 @@ fun DashboardScreen(
                                 if (editing) {
                                     "Настройка главной"
                                 } else {
-                                    "${DateTools.greeting(LocalTime.now().hour)}, ${account?.shortName ?: "друг"}"
+                                    "${DateTools.greeting(LocalTime.now().hour)}, ${account?.firstName ?: "друг"}"
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -181,8 +181,7 @@ fun DashboardScreen(
                                     listOfNotNull(
                                         account?.grade?.takeIf { it.isNotBlank() },
                                         DateTools.weekdayName(selectedDate) + ", " +
-                                            selectedDate.dayOfMonth + " " +
-                                            DateTools.monthNameGenitive(selectedDate.monthValue),
+                                            DateTools.format(selectedDate),
                                     ).joinToString(" • ")
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
@@ -256,19 +255,6 @@ fun DashboardScreen(
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground,
                 ),
             )
-        },
-        floatingActionButton = {
-            AnimatedVisibility(visible = !isToday && !editing) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        vm.goToday()
-                        vm.refreshDay(DateTools.todayString())
-                    },
-                    icon = { Icon(Icons.Rounded.Today, contentDescription = null) },
-                    text = { Text("Сегодня") },
-                    modifier = Modifier.testTag("fab_today"),
-                )
-            }
         },
     ) { padding ->
         Box(
@@ -351,57 +337,10 @@ fun DashboardScreen(
                         }
                     }
 
+                    // Полоса дней недели — только отображение текущего дня,
+                    // без стрелок, свайпа и переключения.
                     item(key = "date_strip") {
-                        DashboardDateStrip(
-                            selected = selectedDate,
-                            onSelect = { vm.selectHomeDate(DateTools.format(it)) },
-                            onShift = { vm.shiftHomeDate(it) },
-                        )
-                    }
-
-                    // Ряд таблеток-действий, как стек пилюль на референсе.
-                    item(key = "quick_actions") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = Spacing.screen),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                        ) {
-                            item(key = "qa_grades") {
-                                ActionPill(
-                                    text = "Оценки",
-                                    icon = Icons.Rounded.Grade,
-                                    onClick = { navigate("grades") },
-                                    container = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                            item(key = "qa_schedule") {
-                                ActionPill(
-                                    text = "Дневник",
-                                    icon = Icons.Rounded.CalendarMonth,
-                                    onClick = { navigate("schedule") },
-                                    container = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                            item(key = "qa_notes") {
-                                ActionPill(
-                                    text = "Заметки",
-                                    icon = Icons.Rounded.EditNote,
-                                    onClick = { navigate("notes") },
-                                    container = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                            item(key = "qa_search") {
-                                ActionPill(
-                                    text = "Поиск",
-                                    icon = Icons.Rounded.Search,
-                                    onClick = { navigate("search") },
-                                    container = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                        }
+                        DashboardDateStrip(selected = selectedDate)
                     }
 
                     item(key = "offline") {
@@ -502,6 +441,8 @@ fun DashboardScreen(
                                     onPickSubjects = { pickingSubjects = true },
                                     navigate = navigate,
                                     onOpenLesson = { selected = it },
+                                    showReadGrades = !settings.autoMarkGradesRead,
+                                    onMarkGradesRead = { vm.markGradesSeen() },
                                 )
                             }
                         }
@@ -560,6 +501,8 @@ private fun DashboardCardBody(
     onPickSubjects: () -> Unit,
     navigate: (String) -> Unit,
     onOpenLesson: (Lesson) -> Unit,
+    showReadGrades: Boolean,
+    onMarkGradesRead: () -> Unit,
 ) {
     when (type) {
         DashboardCardType.NEXT_LESSON -> NextLessonWidget(
@@ -587,6 +530,8 @@ private fun DashboardCardBody(
         DashboardCardType.RECENT_GRADES -> RecentGradesWidget(
             grades = grades,
             onOpen = { navigate("grades") },
+            showReadButton = showReadGrades && grades.isNotEmpty(),
+            onMarkRead = onMarkGradesRead,
         )
 
         DashboardCardType.TODAY_SCHEDULE -> TodayScheduleWidget(
@@ -748,78 +693,56 @@ private fun DashboardEditControls(
 }
 
 @Composable
-private fun DashboardDateStrip(
-    selected: LocalDate,
-    onSelect: (LocalDate) -> Unit,
-    onShift: (Long) -> Unit,
-) {
+private fun DashboardDateStrip(selected: LocalDate) {
     val monday = selected.minusDays((selected.dayOfWeek.value - 1).toLong())
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.screen)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { _, dragAmount ->
-                    if (dragAmount > 60f) onShift(-1)
-                    if (dragAmount < -60f) onShift(1)
-                }
-            },
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = Spacing.screen),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        IconButton(onClick = { onShift(-1) }) {
-            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий день")
-        }
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            (0..6).forEach { offset ->
-                val date = monday.plusDays(offset.toLong())
-                val isSelected = date == selected
-                val isToday = date == DateTools.today()
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = Sizes.minTouch)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(
-                            when {
-                                isSelected -> MaterialTheme.colorScheme.primary
-                                isToday -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f)
-                            },
-                        )
-                        .clickable { onSelect(date) }
-                        .padding(vertical = Spacing.s),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        DateTools.shortWeekday(date),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = when {
-                            isSelected -> MaterialTheme.colorScheme.onPrimary
-                            isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        (0..6).forEach { offset ->
+            val date = monday.plusDays(offset.toLong())
+            val isSelected = date == selected
+            val isToday = date == DateTools.today()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = Sizes.minTouch)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                        when {
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            isToday -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f)
                         },
-                        maxLines = 1,
                     )
-                    Text(
-                        date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = when {
-                            isSelected -> MaterialTheme.colorScheme.onPrimary
-                            isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                    )
-                }
+                    .padding(vertical = Spacing.s),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    DateTools.shortWeekday(date),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = when {
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+                Text(
+                    date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
             }
-        }
-        IconButton(onClick = { onShift(1) }) {
-            Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий день")
         }
     }
 }

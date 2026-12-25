@@ -81,6 +81,7 @@ class SettingsRepository(private val context: Context) {
         val gradeNotificationTimeout = intPreferencesKey("grade_notification_timeout")
         val autoUpdateCheck = booleanPreferencesKey("auto_update_check")
         val showPeriodAverages = booleanPreferencesKey("show_period_averages")
+        val autoMarkGradesRead = booleanPreferencesKey("auto_mark_grades_read")
         val notificationsEnabled = booleanPreferencesKey("notifications_enabled")
         val gradeNotifyHour = intPreferencesKey("grade_notify_hour")
         val gradeNotifyMinute = intPreferencesKey("grade_notify_minute")
@@ -159,6 +160,7 @@ class SettingsRepository(private val context: Context) {
             gradeNotificationTimeoutSec = prefs[Keys.gradeNotificationTimeout] ?: 30,
             autoUpdateCheck = prefs[Keys.autoUpdateCheck] ?: true,
             showPeriodAverages = prefs[Keys.showPeriodAverages] ?: true,
+            autoMarkGradesRead = prefs[Keys.autoMarkGradesRead] ?: false,
             notificationsEnabled = prefs[Keys.notificationsEnabled] ?: true,
             gradeNotifyHour = prefs[Keys.gradeNotifyHour] ?: 8,
             gradeNotifyMinute = prefs[Keys.gradeNotifyMinute] ?: 0,
@@ -197,6 +199,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUiScale(value: Int) = edit { it[Keys.uiScale] = value }
     suspend fun setShowPeriodAverages(value: Boolean) =
         edit { it[Keys.showPeriodAverages] = value }
+
+    /** Автоматически отмечать новые оценки прочитанными при открытии «Оценок». */
+    suspend fun setAutoMarkGradesRead(value: Boolean) =
+        edit { it[Keys.autoMarkGradesRead] = value }
 
     /** Тип периода «Оценок»: QUARTER / SEMESTER / YEAR. */
     suspend fun setPeriodKind(value: Int) = edit { it[Keys.periodKind] = value }
@@ -415,6 +421,7 @@ class SettingsRepository(private val context: Context) {
                 Keys.newGradeChipBorderWidth.name to Keys.newGradeChipBorderWidth,
                 Keys.newGradeCardBorderEnabled.name to Keys.newGradeCardBorderEnabled,
                 Keys.newGradeCardBorderWidth.name to Keys.newGradeCardBorderWidth,
+                Keys.autoMarkGradesRead.name to Keys.autoMarkGradesRead,
             )
             values.forEach { (name, raw) ->
                 val key = prefs.asMap().keys.firstOrNull { it.name == name }
@@ -432,6 +439,7 @@ class SettingsRepository(private val context: Context) {
                     Keys.bellCustom, Keys.dashboardConfigured, Keys.autoUpdateCheck,
                     Keys.notificationsEnabled, Keys.batteryPromptShown,
                     Keys.newGradeChipBorderEnabled, Keys.newGradeCardBorderEnabled,
+                    Keys.autoMarkGradesRead,
                     -> raw.toBooleanOrNull()?.let { edit[key as Preferences.Key<Boolean>] = it }
 
                     Keys.themeMode, Keys.accentSeed, Keys.fontStyle, Keys.cornerStyle,

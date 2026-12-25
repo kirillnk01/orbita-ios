@@ -40,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +112,8 @@ fun GradesScreen(
     val sync by vm.sync.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
     val periodLoading by vm.periodLoading.collectAsStateWithLifecycle()
+    val serverOverloaded by vm.serverOverloaded.collectAsStateWithLifecycle()
+    val autoMarkGradesRead by vm.autoMarkGradesRead.collectAsStateWithLifecycle()
     val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
     val subjectSort by vm.subjectSort.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
@@ -158,6 +161,10 @@ fun GradesScreen(
         summary.copy(grades = orderedGrades)
     }
     val hasNewGrades = orderedSummaries.any { it.hasNewGrades }
+    // Автоматический режим: новые оценки читаются сами при открытии экрана.
+    LaunchedEffect(autoMarkGradesRead, hasNewGrades) {
+        if (autoMarkGradesRead && hasNewGrades) vm.markSeen()
+    }
     val summaries: List<SubjectSummary> = if (!decoy) {
         orderedSummaries
     } else {
@@ -208,13 +215,31 @@ fun GradesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "Оценки",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (hasNewGrades) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Оценки",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                if ((periodLoading || sync.syncing) && !serverOverloaded) {
+                                    Spacer(Modifier.width(8.dp))
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            }
+                            if (serverOverloaded) {
+                                Text(
+                                    "• сервер дневника перегружен (показан кэш)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        if (hasNewGrades && !autoMarkGradesRead) {
                             TextButton(
                                 onClick = { vm.markSeen() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),

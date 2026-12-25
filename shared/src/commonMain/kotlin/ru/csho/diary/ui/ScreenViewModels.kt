@@ -257,6 +257,11 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .map { it.subjectSort }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
+    /** Автоматически отмечать новые оценки прочитанными при открытии экрана. */
+    val autoMarkGradesRead: StateFlow<Boolean> = graph.settings.settings
+        .map { it.autoMarkGradesRead }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     fun setSubjectSort(value: Int) {
         viewModelScope.launch { graph.settings.setSubjectSort(value) }
     }
@@ -295,6 +300,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, PeriodKind.QUARTER)
 
     val sync = graph.diary.syncState
+    val serverOverloaded: StateFlow<Boolean> = graph.diary.serverOverloaded
     val online = graph.network.online
 
     private val _periodLoading = MutableStateFlow(false)
@@ -328,9 +334,8 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     fun ensureLoaded() {
         if (initialLoadStarted) return
         initialLoadStarted = true
-        // Сразу скрываем старый кэш: до прихода свежего ответа он может
-        // относиться к другому периоду и выглядеть «неполным».
-        clearing.value = true
+        // Stale-while-revalidate: если в Room уже есть оценки за период,
+        // показываем их сразу. Сетевой запрос идёт в фоне.
         _periodLoading.value = true
         viewModelScope.launch {
             try {
@@ -430,7 +435,6 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
         refreshPeriods: Boolean = true,
     ) {
         _periodLoading.value = true
-        clearing.value = true
         try {
             _periodLoad.value = graph.diary.loadPeriodMarks(period, refreshPeriods)
             graph.diary.refreshTotals()
@@ -444,7 +448,6 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
 
     private suspend fun loadYearMarksInternal() {
         _periodLoading.value = true
-        clearing.value = true
         // «Год» показывает все оценки — «белый список» четверти не нужен.
         _periodLoad.value = null
         try {
