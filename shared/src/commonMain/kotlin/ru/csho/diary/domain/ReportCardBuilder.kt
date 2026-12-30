@@ -111,11 +111,21 @@ object ReportCardBuilder {
         val closed = lower.lastIndexOf(')')
         val baseRaw = if (open >= 0) lower.substring(0, open) else lower
         val parenRaw = if (open >= 0 && closed > open) lower.substring(open + 1, closed) else ""
-        fun words(raw: String): List<String> =
-            raw.replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-                .trim()
-                .split(" ")
-                .filter { it.isNotBlank() }
+        // Без Unicode-классов в Regex: Kotlin/Native (iOS) их не поддерживает.
+        fun words(raw: String): List<String> {
+            val out = ArrayList<String>()
+            val current = StringBuilder()
+            raw.forEach { ch ->
+                if (ch.isLetterOrDigit()) {
+                    current.append(ch)
+                } else if (current.isNotEmpty()) {
+                    out.add(current.toString())
+                    current.clear()
+                }
+            }
+            if (current.isNotEmpty()) out.add(current.toString())
+            return out
+        }
         val base = words(baseRaw).joinToString(" ")
         val paren = words(parenRaw).filter { it != "язык" }.joinToString(" ")
         return if (paren.isBlank()) base else "$base $paren"
