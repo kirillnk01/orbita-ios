@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.csho.diary.core.DateTools
-import ru.csho.diary.domain.PinnedLessons
 import ru.csho.diary.domain.model.BellTime
 import ru.csho.diary.domain.model.Lesson
 import ru.csho.diary.ui.ScheduleViewModel
@@ -69,10 +67,10 @@ import ru.csho.diary.ui.components.EmptyState
 import ru.csho.diary.ui.components.GradePill
 import ru.csho.diary.ui.components.HomeworkSection
 import ru.csho.diary.ui.components.LessonDetailSheet
-import ru.csho.diary.ui.components.PinnedBadge
 import ru.csho.diary.ui.components.SectionHeader
 import ru.csho.diary.ui.components.SmallPill
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.components.tutorialAnchor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,8 +84,6 @@ fun ScheduleScreen(
     val week by vm.week.collectAsStateWithLifecycle()
     val bells by vm.bells.collectAsStateWithLifecycle()
     val nextHomework by vm.nextHomework.collectAsStateWithLifecycle()
-    val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
-    val pinnedKeys = remember(pinnedCsv) { PinnedLessons.parse(pinnedCsv) }
     val selectedDate = DateTools.parseDate(selected) ?: DateTools.today()
     val monday = selectedDate.minusDays((selectedDate.dayOfWeek.value - 1).toLong())
     var detail by remember { mutableStateOf<Lesson?>(null) }
@@ -123,13 +119,13 @@ fun ScheduleScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { vm.shiftWeek(-7) }) {
-                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Предыдущая неделя")
+                        IconButton(onClick = { vm.select(selectedDate.minusDays(1)) }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Предыдущий день")
                         }
                     },
                     actions = {
-                        IconButton(onClick = { vm.shiftWeek(7) }) {
-                            Icon(Icons.Rounded.ArrowForward, contentDescription = "Следующая неделя")
+                        IconButton(onClick = { vm.select(selectedDate.plusDays(1)) }) {
+                            Icon(Icons.Rounded.ArrowForward, contentDescription = "Следующий день")
                         }
                         IconButton(onClick = { navigate("search") }) {
                             Icon(Icons.Rounded.Search, contentDescription = "Поиск")
@@ -180,7 +176,8 @@ fun ScheduleScreen(
                             onHorizontalDrag = { _, dragAmount -> total += dragAmount },
                         )
                     }
-                    .padding(horizontal = Spacing.screen),
+                    .padding(horizontal = Spacing.screen)
+                    .tutorialAnchor("schedule_days"),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 (0..6).forEach { offset ->
@@ -285,17 +282,17 @@ fun ScheduleScreen(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    PinnedLessons.orderFirst(lessons, pinnedCsv) { PinnedLessons.keyOf(it) }
-                        .forEach { lesson ->
-                            val key = PinnedLessons.keyOf(lesson)
+                    lessons.forEachIndexed { index, lesson ->
                             LessonTimelineCard(
                                 lesson = lesson,
                                 decoy = decoy,
-                                pinned = pinnedKeys.contains(key),
                                 nextHomework = nextHomework[lesson.id],
                                 onOpen = { detail = lesson },
-                                onLongPress = { vm.togglePin(lesson) },
-                                onTogglePin = { vm.togglePin(lesson) },
+                                modifier = if (index == 0) {
+                                    Modifier.tutorialAnchor("schedule_lesson")
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                 }
@@ -384,14 +381,11 @@ private fun LessonTimelineCard(
     decoy: Boolean,
     onOpen: () -> Unit,
     nextHomework: String? = null,
-    pinned: Boolean = false,
-    onLongPress: () -> Unit = {},
-    onTogglePin: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     AppCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onClick = onOpen,
-        onLongClick = onLongPress,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(
@@ -440,6 +434,8 @@ private fun LessonTimelineCard(
                     Text(
                         lesson.topic,
                         style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -453,16 +449,19 @@ private fun LessonTimelineCard(
                     .ifEmpty { "Пока ничего не задано" }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     today?.let {
-                        HomeworkSection("Домашнее задание на сегодня", it, bold = true)
+                        HomeworkSection(
+                            "Домашнее задание на сегодня",
+                            it,
+                            bold = true,
+                        )
                     }
-                    HomeworkSection("Домашнее задание на следующий урок", next)
+                    HomeworkSection(
+                        "Домашнее задание на следующий урок",
+                        next,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (pinned) {
-                        PinnedBadge(text = "урок")
-                        Spacer(Modifier.width(6.dp))
-                    }
                     if (lesson.isCustom) {
                         SmallPill(
                             "своё",
@@ -471,15 +470,6 @@ private fun LessonTimelineCard(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Rounded.PushPin,
-                            contentDescription = if (pinned) "Открепить" else "Закрепить",
-                            tint = if (pinned) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                     Icon(
                         Icons.Rounded.ChevronRight,
                         contentDescription = null,
@@ -489,70 +479,6 @@ private fun LessonTimelineCard(
                 }
             }
         }
-    }
-}
-
-/**
- * Полоса закреплённых предметов над списком уроков. Нажатие на пилюлю
- * снимает закрепление: так список можно быстро вернуть к обычному виду.
- */
-@Composable
-private fun PinnedStrip(
-    keys: List<String>,
-    nameOf: (String) -> String,
-    onUnpin: (String) -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Закреплённые",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "${keys.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(keys, key = { it }) { key ->
-                Surface(
-                    onClick = { onUnpin(key) },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.heightIn(min = 40.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Rounded.PushPin,
-                            contentDescription = "Открепить",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            nameOf(key),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
     }
 }
 

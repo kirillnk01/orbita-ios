@@ -8,5 +8,6 @@ object WorkScheduler {
 
     fun scheduleAll(context: Any? = null) = Unit
     fun scheduleGrades(context: Any? = null) = Unit
+    fun cancelAll(context: Any? = null) = Unit
     fun runGradesNow(context: Any? = null): String = ""
 }

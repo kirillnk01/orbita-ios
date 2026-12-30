@@ -411,6 +411,33 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    /** Переименовать профиль (например, если ФИО из API неудобно для приветствия). */
+    fun renameAccount(guid: String, name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            val current = graph.accountStore.byGuid(guid) ?: return@launch
+            runCatching { graph.auth.updateProfile(guid, clean, current.grade, current.school) }
+                .onSuccess {
+                    _events.emit("Имя профиля изменено")
+                    refresh(silent = true)
+                }
+                .onFailure { _events.emit(it.message ?: "Не удалось изменить имя") }
+        }
+    }
+
+    /** Сохранить имя родителя для родительского профиля. */
+    fun setParentName(guid: String, name: String) {
+        viewModelScope.launch {
+            runCatching {
+                graph.auth.updateParentName(guid, name.trim().takeIf { it.isNotBlank() })
+            }.onSuccess {
+                _events.emit("Имя родителя сохранено")
+                refresh(silent = true)
+            }.onFailure { _events.emit(it.message ?: "Не удалось сохранить имя") }
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             if (graph.settings.current().demoMode) {
@@ -425,6 +452,40 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 _events.emit("Вы вышли из аккаунта. Кэш сохранён для офлайн-доступа.")
             }
         }
+    }
+
+    /** Полный сброс: аккаунты, токены, база, настройки и фоновые задачи. */
+    fun wipeAllData() {
+        viewModelScope.launch {
+            runCatching {
+                ru.csho.diary.work.WorkScheduler.cancelAll()
+                graph.auth.logoutEverywhere()
+                clearDatabase()
+                graph.settings.resetAll()
+                ru.csho.diary.data.remote.DebugLogManager.clear()
+                _decoy.value = false
+                _locked.value = false
+            }
+            _events.emit("Все данные удалены")
+        }
+    }
+
+    private suspend fun clearDatabase() {
+        val db = graph.db
+        runCatching { db.gradeDao().clearAll() }
+        runCatching { db.lessonDao().clearAll() }
+        runCatching { db.subjectDao().clearAll() }
+        runCatching { db.periodDao().clearAll() }
+        runCatching { db.periodTotalDao().clearAll() }
+        runCatching { db.homeworkStateDao().clearAll() }
+        runCatching { db.noteDao().clearAll() }
+        runCatching { db.teacherNoteDao().clearAll() }
+        runCatching { db.subjectConfigDao().clearAll() }
+        runCatching { db.gradeHistoryDao().clearAll() }
+        runCatching { db.bellDao().clearAll() }
+        runCatching { db.syncMetaDao().clearAll() }
+        runCatching { db.archiveDao().clearAll() }
+        runCatching { graph.accountStore.clearAll() }
     }
 
     fun deleteAccount(guid: String) {

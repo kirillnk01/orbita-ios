@@ -78,7 +78,7 @@ object WorkScheduler {
     fun scheduleGrades(context: Context) {
         val grades = PeriodicWorkRequestBuilder<GradesWorker>(15, TimeUnit.MINUTES)
             .setConstraints(networkConstraint)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             AppConfig.WORK_GRADES,
@@ -91,6 +91,7 @@ object WorkScheduler {
     fun runGradesNow(context: Context): UUID {
         val request = OneTimeWorkRequestBuilder<GradesWorker>()
             .setConstraints(networkConstraint)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .setInputData(workDataOf(KEY_MANUAL to true))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -99,6 +100,11 @@ object WorkScheduler {
             request,
         )
         return request.id
+    }
+
+    /** Останавливает все фоновые задачи (полный сброс данных). */
+    fun cancelAll(context: Context) {
+        runCatching { WorkManager.getInstance(context).cancelAllWork() }
     }
 
     fun runBackupNow(context: Context) {
@@ -133,7 +139,12 @@ class GradesWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val settings = graph.settings.current()
         if (!settings.notificationsEnabled && !manual) return Result.success()
         if (!manual) {
-            val now = LocalTime.now()
+            // Тихий ночной режим 22:30–07:30 и пропуск воскресенья.
+            val nowDateTime = java.time.LocalDateTime.now()
+            if (nowDateTime.dayOfWeek == java.time.DayOfWeek.SUNDAY) return Result.success()
+            val now = nowDateTime.toLocalTime()
+            val minutes = now.hour * 60 + now.minute
+            if (minutes >= 22 * 60 + 30 || minutes < 7 * 60 + 30) return Result.success()
             if (now.hour < settings.gradeNotifyHour ||
                 (now.hour == settings.gradeNotifyHour && now.minute < settings.gradeNotifyMinute)
             ) {
@@ -149,7 +160,8 @@ class GradesWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (!result.success) {
             val networkError = !graph.network.isCurrentlyOnline() ||
                 result.message.contains("Сервер недоступен", ignoreCase = true) ||
-                result.message.contains("интернет", ignoreCase = true)
+                result.message.contains("интернет", ignoreCase = true) ||
+                graph.diary.serverOverloaded.value
             if (networkError) return Result.retry()
             return finish("Не удалось проверить оценки: ${result.message.ifBlank { "ошибка синхронизации" }}")
         }

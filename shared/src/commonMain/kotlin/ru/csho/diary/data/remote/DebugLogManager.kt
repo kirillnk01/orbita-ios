@@ -43,6 +43,18 @@ object DebugLogManager {
         _events.value = emptyList()
     }
 
+    /** Удаляет диагностические записи старше 7 дней. */
+    fun pruneOlderThan(maxAgeMillis: Long = 7L * 24 * 60 * 60 * 1000L) {
+        val threshold = Clock.System.now().toEpochMilliseconds() - maxAgeMillis
+        val filtered = _events.value.filter { it.timestamp >= threshold }
+        if (filtered.size != _events.value.size) _events.value = filtered
+    }
+
+    /** Автоочистка старых диагностических логов при старте. */
+    fun cleanupOldLogs() {
+        pruneOlderThan()
+    }
+
     fun logGradesFilter(
         periodLabel: String,
         from: String,

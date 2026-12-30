@@ -19,6 +19,8 @@ data class AccountEntity(
     val schoolId: String,
     val role: String,
     val sex: String,
+    /** Имя родителя из ЕСИА/ЦШО для родительских профилей. */
+    val parentName: String? = null,
     /** Зашифрованное значение sid (AES-GCM). */
     val sid: String,
     /** Зашифрованное значение sessionId (AES-GCM). */

@@ -1,6 +1,8 @@
 package ru.csho.diary.platform
 
 expect fun platformOpenUrl(url: String)
+expect fun platformSetAppIcon(dark: Boolean)
+expect fun platformToast(message: String)
 expect fun platformShareFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean
 expect fun platformSaveImageToGallery(fileName: String, bytes: ByteArray): Boolean
 expect fun platformPickFile(mimeType: String, onResult: (ByteArray?, String?) -> Unit)

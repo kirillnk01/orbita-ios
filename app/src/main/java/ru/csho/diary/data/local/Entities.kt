@@ -25,6 +25,8 @@ data class AccountEntity(
     val sessionId: String,
     val active: Boolean,
     val addedAt: Long,
+    /** Имя родителя для приветствия; null — обычный профиль ученика. */
+    val parentName: String? = null,
 )
 
 @Entity(

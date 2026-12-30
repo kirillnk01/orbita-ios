@@ -1,4 +1,10 @@
 package ru.csho.diary.ui.screens
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import ru.csho.diary.domain.model.Subject
+import ru.csho.diary.ui.components.SubjectCard
+import ru.csho.diary.ui.theme.LocalNewGradeBorders
+import ru.csho.diary.ui.theme.NewGradeBorders
 
 import ru.csho.diary.ui.theme.pill
 import ru.csho.diary.ui.components.PillButton
@@ -508,56 +514,73 @@ private fun InsightCard(
 @Composable
 fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
     val items by vm.archive.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var viewing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var openText by remember { mutableStateOf<Pair<String, String>?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        ScreenTopBar("Архив", onBack = navigateBack, action = {
-            TextButton(onClick = { vm.makeSnapshot { message = it } }) { Text("Срез") }
-        })
-        if (message != null) {
-            Text(
-                message.orEmpty(),
-                modifier = Modifier.padding(horizontal = 20.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        if (items.isEmpty()) {
-            EmptyState(
-                title = "Архив пуст",
-                message = "Сохраните срез оценок перед четвертью — потом сможете сравнить.",
-                action = "Сохранить срез",
-                onAction = { vm.makeSnapshot { message = it } },
-            )
-        } else {
-            LazyColumn(
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(items, key = { it.id }) { item ->
-                    AppCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { open = item.title to item.payload },
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    DateTools.humanDateTime(item.createdAt),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(onClick = { deleteId = item.id }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить")
+    val viewingItem = viewing
+    if (viewingItem != null) {
+        SnapshotDetailScreen(
+            title = viewingItem.first,
+            payload = viewingItem.second,
+            vm = vm,
+            onBack = { viewing = null },
+        )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            ScreenTopBar("Архив", onBack = navigateBack, action = {
+                TextButton(onClick = { vm.makeSnapshot { message = it } }) { Text("Срез") }
+            })
+            if (message != null) {
+                Text(
+                    message.orEmpty(),
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (items.isEmpty()) {
+                EmptyState(
+                    title = "Архив пуст",
+                    message = "Сохраните срез оценок перед четвертью — потом сможете сравнить.",
+                    action = "Сохранить срез",
+                    onAction = { vm.makeSnapshot { message = it } },
+                )
+            } else {
+                LazyColumn(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        AppCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                if (parseSnapshotPayload(item.payload) != null) {
+                                    viewing = item.title to item.payload
+                                } else {
+                                    openText = item.title to item.payload
+                                }
+                            },
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.title, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        DateTools.humanDateTime(item.createdAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { deleteId = item.id }) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить")
+                                }
                             }
                         }
                     }
@@ -566,9 +589,9 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
         }
     }
 
-    open?.let { (title, payload) ->
+    openText?.let { (title, payload) ->
         AlertDialog(
-            onDismissRequest = { open = null },
+            onDismissRequest = { openText = null },
             title = { Text(title) },
             text = {
                 Text(
@@ -579,7 +602,7 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
                         .verticalScroll(rememberScrollState()),
                 )
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text("Закрыть") } },
+            confirmButton = { TextButton(onClick = { openText = null }) { Text("Закрыть") } },
         )
     }
     deleteId?.let { id ->
@@ -594,6 +617,216 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } },
         )
+    }
+}
+
+/** Оценка из сохранённого среза. */
+private data class SnapshotGrade(
+    val subjectGuid: String,
+    val subject: String,
+    val date: String,
+    val value: Int,
+    val weight: Double,
+    val typeName: String,
+)
+
+/**
+ * Разбирает структурированный срез (`SNAP2`). Старые текстовые срезы
+ * возвращают `null` — для них остаётся диалог с текстом.
+ */
+private fun parseSnapshotPayload(payload: String): List<SnapshotGrade>? {
+    val lines = payload.lines()
+    if (lines.firstOrNull()?.trim() != "SNAP2") return null
+    return lines.mapNotNull { line ->
+        val parts = line.split("|")
+        if (parts.size < 7 || parts[0] != "G") return@mapNotNull null
+        SnapshotGrade(
+            subjectGuid = parts[1],
+            subject = parts[2],
+            date = parts[3],
+            value = parts[4].toIntOrNull() ?: return@mapNotNull null,
+            weight = parts[5].toDoubleOrNull() ?: 1.0,
+            typeName = parts[6],
+        )
+    }
+}
+
+private fun snapshotGradeKey(subjectGuid: String, subject: String, date: String, value: Int, typeName: String): String =
+    "${subjectGuid.ifBlank { subject }}|$date|$value|$typeName"
+
+private fun SnapshotGrade.toGrade(): Grade = Grade(
+    id = "snap:" + snapshotGradeKey(subjectGuid, subject, date, value, typeName),
+    subject = subject,
+    subjectGuid = subjectGuid,
+    journalGuid = "",
+    teacher = "",
+    date = date,
+    value = value,
+    weight = weight,
+    typeName = typeName,
+    comment = "",
+    isNew = false,
+)
+
+private fun subjectCardsFor(grades: List<Grade>): List<Pair<Subject, List<Grade>>> =
+    grades.groupBy { it.subjectGuid.ifBlank { it.subject } }
+        .map { (key, list) ->
+            val subject = Subject(
+                subjectGuid = list.first().subjectGuid.ifBlank { key },
+                name = list.first().subject,
+                journalGuid = "",
+                teacher = "",
+                average = weightedAverageOf(list),
+                serverMark = null,
+                periodName = "",
+                goal = 0,
+                hidden = false,
+                emoji = "",
+                shortName = "",
+                tag = "",
+                roomHint = "",
+            )
+            subject to list
+        }
+        .sortedBy { it.first.name.lowercase() }
+
+@Composable
+private fun SnapshotDetailScreen(
+    title: String,
+    payload: String,
+    vm: MoreViewModel,
+    onBack: () -> Unit,
+) {
+    val snapshotGrades = remember(payload) { parseSnapshotPayload(payload).orEmpty() }
+    var compare by remember { mutableStateOf(false) }
+    var currentGrades by remember { mutableStateOf<List<Grade>?>(null) }
+    LaunchedEffect(compare) {
+        if (compare && currentGrades == null) {
+            vm.loadCurrentGrades { currentGrades = it }
+        }
+    }
+    val snapshotKeys = remember(snapshotGrades) {
+        snapshotGrades.map {
+            snapshotGradeKey(it.subjectGuid, it.subject, it.date, it.value, it.typeName)
+        }.toSet()
+    }
+    val displayGrades: List<Grade> = if (compare) {
+        currentGrades.orEmpty().map { grade ->
+            val key = snapshotGradeKey(
+                grade.subjectGuid,
+                grade.subject,
+                grade.date,
+                grade.value,
+                grade.typeName,
+            )
+            if (key in snapshotKeys) grade.copy(isNew = false) else grade.copy(isNew = true)
+        }
+    } else {
+        snapshotGrades.map { it.toGrade() }
+    }
+    val newCount = if (compare) displayGrades.count { it.isNew } else 0
+    val grouped = remember(displayGrades) { subjectCardsFor(displayGrades) }
+    val average = remember(displayGrades) { weightedAverageOf(displayGrades) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        ScreenTopBar(
+            title = "Срез",
+            onBack = onBack,
+            action = {
+                TextButton(onClick = { compare = !compare }) {
+                    Text(if (compare) "Скрыть сравнение" else "Сравнить")
+                }
+            },
+        )
+        LazyColumn(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "snapshot_hero") {
+                AppCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (average > 0) FormatTools.number(average, 2) else "—",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        when {
+                            compare && currentGrades == null -> "Загружаем текущие оценки…"
+                            compare && newCount == 0 -> "Сейчас · новых оценок нет"
+                            compare -> "Сейчас · новых оценок: $newCount"
+                            else -> "Оценок в срезе: ${displayGrades.size}"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "5" to displayGrades.count { it.value == 5 },
+                            "4" to displayGrades.count { it.value == 4 },
+                            "3" to displayGrades.count { it.value == 3 },
+                            "2" to displayGrades.count { it.value == 2 },
+                        ).forEach { (label, count) ->
+                            Surface(
+                                shape = MaterialTheme.shapes.pill,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Text(
+                                    "$label · $count",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (grouped.isEmpty()) {
+                item(key = "snapshot_empty") {
+                    EmptyState(
+                        title = if (compare) "Оценок пока нет" else "В срезе нет оценок",
+                        message = if (compare) {
+                            "Текущих оценок нет — нечего сравнивать со срезом."
+                        } else {
+                            "В этом срезе не сохранено ни одной оценки."
+                        },
+                    )
+                }
+            } else {
+                items(grouped, key = { it.first.subjectGuid.ifBlank { it.first.name } }) { (subject, list) ->
+                    CompositionLocalProvider(
+                        LocalNewGradeBorders provides NewGradeBorders(
+                            highlightEnabled = true,
+                            cardEnabled = true,
+                        ),
+                    ) {
+                        SubjectCard(
+                            subject = subject,
+                            grades = list,
+                            onClick = {},
+                            average = weightedAverageOf(list),
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1034,6 +1267,34 @@ fun WidgetsScreen(navigateBack: () -> Unit) {
                 text = "Контрольная или невыполненная домашка на 4 дня вперёд.",
                 onAdd = { pin() },
             )
+            Spacer(Modifier.height(8.dp))
+            WidgetCard(
+                icon = Icons.Rounded.CalendarMonth,
+                title = "Следующий урок",
+                text = "Ближайший урок по времени: предмет, кабинет и время.",
+                onAdd = { pin() },
+            )
+            Spacer(Modifier.height(8.dp))
+            WidgetCard(
+                icon = Icons.Rounded.Backup,
+                title = "Домашнее задание",
+                text = "Домашка на сегодня по всем урокам и отметка «готово».",
+                onAdd = { pin() },
+            )
+            Spacer(Modifier.height(8.dp))
+            WidgetCard(
+                icon = Icons.Rounded.Insights,
+                title = "Оценки по предметам",
+                text = "Пять предметов с самым высоким средним баллом.",
+                onAdd = { pin() },
+            )
+            Spacer(Modifier.height(8.dp))
+            WidgetCard(
+                icon = Icons.Rounded.Groups,
+                title = "Звонки",
+                text = "Расписание звонков: номер и время начала и конца.",
+                onAdd = { pin() },
+            )
             if (message != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(message.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -1082,7 +1343,7 @@ private fun WidgetCard(
         PillButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Добавить на главный экран")
+            Text("Добавить на рабочий стол")
         }
     }
 }

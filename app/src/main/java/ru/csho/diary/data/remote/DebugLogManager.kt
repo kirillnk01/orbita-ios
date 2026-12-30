@@ -54,6 +54,30 @@ object DebugLogManager {
         _events.value = emptyList()
     }
 
+    /** Удаляет диагностические записи старше 7 дней. */
+    fun pruneOlderThan(maxAgeMillis: Long = 7L * 24 * 60 * 60 * 1000L) {
+        val threshold = System.currentTimeMillis() - maxAgeMillis
+        val filtered = _events.value.filter { it.timestamp >= threshold }
+        if (filtered.size != _events.value.size) _events.value = filtered
+    }
+
+    /** Автоочистка старых диагностических логов на диске при старте. */
+    fun cleanupOldLogs(context: android.content.Context) {
+        pruneOlderThan()
+        val threshold = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000L
+        listOf(context.cacheDir, context.filesDir).forEach { dir ->
+            runCatching {
+                dir.listFiles()?.forEach { file ->
+                    if (file.isFile && (file.name.endsWith(".log") || file.name.endsWith(".txt")) &&
+                        file.lastModified() < threshold
+                    ) {
+                        file.delete()
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Итог локальной фильтрации оценок по границам периода.
      *

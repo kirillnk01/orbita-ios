@@ -53,6 +53,13 @@ class AuthRepository(
 
     suspend fun current(): Account? = accountStore.active()
 
+    /** Профили активного пользователя: дети/участники с тем же sid. */
+    suspend fun sessionProfiles(active: Account): List<Account> {
+        val all = accountStore.all()
+        val siblings = if (active.sid.isNotBlank()) all.filter { it.sid == active.sid } else emptyList()
+        return siblings.ifEmpty { listOf(active) }
+    }
+
     /** Синхронный доступ к активному профилю для сетевых перехватчиков и репозиториев. */
     fun currentBlocking(): Account? = AccountHolder.account
 
@@ -184,6 +191,11 @@ class AuthRepository(
     private suspend fun accountsFromLogin(data: ru.csho.diary.data.remote.dto.LoginDto, sid: String): List<Account> {
         val result = mutableListOf<Account>()
         val seen = mutableSetOf<String>()
+        // Родительский вход: Госуслуги отдают список детей (USER_PARTICIPANTS).
+        // Сохраняем имя родителя в каждом профиле ребёнка, чтобы
+        // приветствие обращалось к родителю, а не к ребёнку.
+        val parentLogin = data.schools.any { it.userParticipants.isNotEmpty() }
+        val parentName = data.fullName.trim().takeIf { parentLogin && it.isNotBlank() }
         data.schools.forEach { school ->
             val schoolInfo = school.school
             school.participant?.let { participant ->
@@ -202,6 +214,7 @@ class AuthRepository(
                             ?: participant.grade?.school?.id?.toString().orEmpty(),
                         role = Role.STUDENT,
                         sex = participant.sex,
+                        parentName = parentName,
                         sid = sid,
                         sessionId = data.sessionId,
                         active = result.isEmpty(),
@@ -249,6 +262,7 @@ class AuthRepository(
                             ?: participant.grade?.school?.id?.toString().orEmpty(),
                         role = Role.STUDENT,
                         sex = participant.sex,
+                        parentName = parentName,
                         sid = sid,
                         sessionId = data.sessionId,
                         active = result.isEmpty(),
@@ -278,6 +292,11 @@ class AuthRepository(
 
     suspend fun updateProfile(guid: String, name: String, grade: String, school: String) {
         accountStore.updateProfile(guid, name, grade, school)
+        AccountHolder.account = accountStore.byGuid(guid)
+    }
+
+    suspend fun updateParentName(guid: String, parentName: String) {
+        accountStore.updateParentName(guid, parentName.trim().ifBlank { null })
         AccountHolder.account = accountStore.byGuid(guid)
     }
 

@@ -175,6 +175,7 @@ class ScheduleViewModel(private val graph: AppGraph) : ViewModel() {
  * Один предмет в дневнике: оценки выбранного периода, средний балл
  * именно за этот период и итоговая оценка, если она уже выставлена.
  */
+@androidx.compose.runtime.Immutable
 data class SubjectSummary(
     val subject: Subject,
     val grades: List<Grade>,
@@ -186,6 +187,7 @@ data class SubjectSummary(
     val newGradesCount: Int get() = grades.count { it.isNew }
 }
 
+@androidx.compose.runtime.Immutable
 data class GradesUiState(
     /** Все оценки за учебный год — нужны аналитике и поиску. */
     val all: List<Grade> = emptyList(),
@@ -253,6 +255,11 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
     val subjectSort: StateFlow<Int> = graph.settings.settings
         .map { it.subjectSort }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
+
+    /** Система учебных периодов: 0 — четверти и полугодия, 1 — триместры. */
+    val periodSystem: StateFlow<Int> = graph.settings.settings
+        .map { it.periodSystem }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ru.csho.diary.domain.model.PeriodSystem.QUARTER)
 
     /** Автоматически отмечать новые оценки прочитанными при открытии экрана. */
     val autoMarkGradesRead: StateFlow<Boolean> = graph.settings.settings
@@ -1362,26 +1369,40 @@ class MoreViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             val account = graph.auth.currentBlocking() ?: return@launch
             val grades = graph.db.gradeDao().all(account.guid)
-            val subjects = graph.db.subjectDao().all(account.guid)
+            fun clean(text: String): String = text.replace('|', '/').replace('\n', ' ').trim()
             val payload = buildString {
+                appendLine("SNAP2")
                 appendLine("Срез на ${ru.csho.diary.core.DateTools.todayString()}")
                 appendLine("Аккаунт: ${account.name}")
                 appendLine("Оценок: ${grades.size}")
-                subjects.forEach { subject ->
-                    val list = grades.filter { it.subjectGuid == subject.subjectGuid }
-                    if (list.isNotEmpty()) {
-                        val average = weightedAverageOf(list.map { it.toDomain() })
-                        appendLine("${subject.name}: ${list.size} оценок, средний ${"%.2f".format(average)}")
-                    }
-                }
-                appendLine()
-                appendLine("Все оценки:")
-                grades.sortedByDescending { it.date }.forEach {
-                    appendLine("${it.date} • ${it.subject} • ${it.value} • ${it.typeName}")
+                grades.sortedByDescending { it.date }.forEach { grade ->
+                    appendLine(
+                        listOf(
+                            "G",
+                            grade.subjectGuid,
+                            clean(grade.subject),
+                            clean(grade.date),
+                            grade.value.toString(),
+                            grade.weight.toString(),
+                            clean(grade.typeName),
+                        ).joinToString("|"),
+                    )
                 }
             }
             graph.notes.archive("Срез оценок ${ru.csho.diary.core.DateTools.todayString()}", payload)
             onDone("Срез сохранён")
+        }
+    }
+
+    /** Текущие оценки из локального кэша — для сравнения со срезом. */
+    fun loadCurrentGrades(onResult: (List<Grade>) -> Unit) {
+        viewModelScope.launch {
+            val account = graph.auth.currentBlocking()
+            if (account == null) {
+                onResult(emptyList())
+                return@launch
+            }
+            onResult(graph.db.gradeDao().all(account.guid).map { it.toDomain() })
         }
     }
 }

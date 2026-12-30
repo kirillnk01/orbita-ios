@@ -67,6 +67,7 @@ import ru.csho.diary.ui.GradesUiState
 import ru.csho.diary.ui.GradesViewModel
 import ru.csho.diary.ui.components.PillButton
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.theme.appLogoResource
 import ru.csho.diary.ui.theme.pill
 import ru.csho.diary.ui.weightedAverageOf
 import java.io.File
@@ -239,7 +240,7 @@ private fun ReportCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(R.drawable.ic_app_logo),
+                painter = painterResource(appLogoResource()),
                 contentDescription = null,
                 modifier = Modifier
                     .size(44.dp)

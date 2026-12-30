@@ -76,6 +76,7 @@ import ru.csho.diary.data.remote.DebugLogManager
 import ru.csho.diary.domain.GradeCalculator
 import ru.csho.diary.domain.model.Grade
 import ru.csho.diary.domain.model.PeriodKind
+import ru.csho.diary.domain.model.PeriodSystem
 import ru.csho.diary.domain.model.accusativeName
 import ru.csho.diary.domain.model.shortTitle
 import ru.csho.diary.ui.GradesUiState
@@ -99,6 +100,7 @@ import ru.csho.diary.ui.components.SubjectCard
 import ru.csho.diary.ui.theme.GradeColors
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.pill
+import ru.csho.diary.ui.components.tutorialAnchor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,6 +118,7 @@ fun GradesScreen(
     val autoMarkGradesRead by vm.autoMarkGradesRead.collectAsStateWithLifecycle()
     val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
     val subjectSort by vm.subjectSort.collectAsStateWithLifecycle()
+    val periodSystem by vm.periodSystem.collectAsStateWithLifecycle()
     var detailGrade by remember { mutableStateOf<Grade?>(null) }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
@@ -232,7 +235,7 @@ fun GradesScreen(
                             }
                             if (serverOverloaded) {
                                 Text(
-                                    "• сервер дневника перегружен (показан кэш)",
+                                    "• сервер недоступен (показан кэш)",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error,
                                     maxLines = 2,
@@ -351,6 +354,7 @@ fun GradesScreen(
                             state = state,
                             onKind = vm::selectKind,
                             onPeriod = vm::setPeriod,
+                            periodSystem = periodSystem,
                         )
                     }
 
@@ -374,11 +378,8 @@ fun GradesScreen(
                     } else {
                         itemsIndexed(
                             items = summaries,
-                            // ВРЕМЕННО индекс вместо GUID: проверяем, не
-                            // прячет ли LazyColumn карточки из-за пустых или
-                            // совпадающих ключей предметов.
-                            key = { index, _ -> index.toString() },
-                        ) { _, summary ->
+                            key = { _, summary -> summary.subject.subjectGuid },
+                        ) { index, summary ->
                             // Средний считаем ЛОКАЛЬНО только по оценкам,
                             // которые сейчас отрисованы в карточке.
                             val localAverage = weightedAverageOf(summary.grades)
@@ -412,8 +413,16 @@ fun GradesScreen(
                                     vm.togglePinnedKey("g:" + summary.subject.subjectGuid)
                                 },
                                 onGradeClick = { grade -> detailGrade = grade },
+                                tutorialGradeAnchor = if (index == 0) "grades_chip" else null,
                                 modifier = Modifier
                                     .padding(horizontal = Spacing.screen)
+                                    .then(
+                                        if (index == 0) {
+                                            Modifier.tutorialAnchor("grades_subject")
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .animateItem(),
                             )
                         }
@@ -488,6 +497,7 @@ fun PeriodSwitcher(
     state: GradesUiState,
     onKind: (Int) -> Unit,
     onPeriod: (Int) -> Unit,
+    periodSystem: Int = PeriodSystem.QUARTER,
 ) {
     val groups = state.groups
     val kinds = buildList {
@@ -514,7 +524,7 @@ fun PeriodSwitcher(
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
                         label = {
                             Text(
-                                kindLabel(kind, groups.firstOrNull { it.kind == kind }?.title),
+                                kindLabel(kind, groups.firstOrNull { it.kind == kind }?.title, periodSystem),
                                 maxLines = 1,
                                 style = MaterialTheme.typography.labelMedium,
                             )
@@ -553,25 +563,16 @@ fun PeriodSwitcher(
                     )
                 }
             }
-        } else {
+        } else if (state.activeKind != PeriodKind.YEAR) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = Spacing.screen),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                if (state.activeKind == PeriodKind.YEAR) {
-                    item(key = "all_year") {
-                        BouncyFilterChip(
-                            selected = state.periodIndex == -1,
-                            border = null,
-                            onClick = { onPeriod(-1) },
-                            shape = MaterialTheme.shapes.pill,
-                            colors = gradeChipColors(),
-                            label = { Text("Весь год") },
-                        )
-                    }
-                }
-                itemsIndexed(group?.periods.orEmpty()) { _, period ->
+                itemsIndexed(
+                    group?.periods.orEmpty(),
+                    key = { index, period -> "${period.sysGuid}_$index" },
+                ) { _, period ->
                     val index = state.periods.indexOf(period)
                     BouncyFilterChip(
                         selected = state.periodIndex == index,
@@ -588,10 +589,10 @@ fun PeriodSwitcher(
 }
 
 /** Подпись типа периода для сегмента. */
-private fun kindLabel(kind: Int, groupTitle: String?): String = when (kind) {
+private fun kindLabel(kind: Int, groupTitle: String?, periodSystem: Int): String = when (kind) {
     PeriodKind.SEMESTER -> "Полугодия"
     PeriodKind.YEAR -> "Год"
-    else -> groupTitle ?: "Четверти"
+    else -> if (periodSystem == PeriodSystem.TRIMESTER) "Триместры" else groupTitle ?: "Четверти"
 }
 
 /** «1-е полугодие» / «2-е полугодие» без опоры на формат ответа портала. */
@@ -606,7 +607,7 @@ private fun semesterTitle(index: Int, fallback: String): String = when (index) {
 private fun GradesHero(state: GradesUiState, showPeriodAverages: Boolean) {
     val scheme = MaterialTheme.colorScheme
     // Спокойная карточка, как на референсе: тональная поверхность, крупная
-    // цифра и плашка прогноза справа. Без яркой заливки.
+    // цифра среднего балла. Без яркой заливки.
     val content = scheme.onSurface
     val muted = scheme.onSurfaceVariant
     val count = state.periodGrades.size
@@ -643,28 +644,6 @@ private fun GradesHero(state: GradesUiState, showPeriodAverages: Boolean) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = muted,
                         maxLines = 2,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(80.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                            .background(scheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AnimatedNumber(
-                            value = if (state.predicted > 0) state.predicted.toString() else "—",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = scheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Spacer(Modifier.height(Spacing.s))
-                    Text(
-                        "прогноз",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = muted,
                     )
                 }
             }

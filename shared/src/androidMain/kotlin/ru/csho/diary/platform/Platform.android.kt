@@ -7,6 +7,16 @@ import ru.orbita.shared.platform.PhotoPickerService
 import ru.orbita.shared.platform.openExternalUrl
 
 actual fun platformOpenUrl(url: String) = openExternalUrl(url)
+actual fun platformSetAppIcon(dark: Boolean) = Unit
+actual fun platformToast(message: String) {
+    runCatching {
+        android.widget.Toast.makeText(
+            ru.orbita.shared.OrbitaAndroid.appContext,
+            message,
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+    }
+}
 actual fun platformShareFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean =
     FileService().shareFile(fileName, mimeType, bytes)
 actual fun platformSaveImageToGallery(fileName: String, bytes: ByteArray): Boolean =
@@ -36,5 +46,5 @@ actual fun platformNotifyGrades(id: Int, title: String, text: String): Boolean =
 }.getOrDefault(false)
 actual fun platformEncodePng(width: Int, height: Int, pixels: IntArray): ByteArray? =
     ru.csho.diary.core.PngCodec.encode(width, height, pixels)
-actual fun platformAppVersionName(): String = "36.15.02"
+actual fun platformAppVersionName(): String = "40.09.05"
 actual val platformIsDebug: Boolean = true

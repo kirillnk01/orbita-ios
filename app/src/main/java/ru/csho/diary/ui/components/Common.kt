@@ -28,6 +28,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -263,13 +266,14 @@ fun AppCard(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     onLongClick: (() -> Unit)? = null,
     border: BorderStroke? = null,
+    shapeOverride: Shape? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     // Каноническая карточка M3: плоская тональная поверхность, радиус
     // extraLarge (24–28 dp), внутренний отступ 20 dp. Без градиентов,
     // обводок и теней — карточка выделяется только тоном поверхности.
     // Исключение — акцентная рамка для карточек с новыми оценками.
-    val shape = MaterialTheme.shapes.extraLarge
+    val shape = shapeOverride ?: MaterialTheme.shapes.extraLarge
     val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
     // В тёмной теме карточка чуть светлее фона, с тонкой обводкой и лёгкой тенью.
     val effectiveBorder = border ?: if (darkSurface) {
@@ -415,6 +419,7 @@ fun GradePill(
         Modifier
     }
 
+    val borders = LocalNewGradeBorders.current
     val shownText = label ?: value.toString()
     val multi = shownText.length > 1
     Box(
@@ -441,11 +446,21 @@ fun GradePill(
                     scaleX = s
                     scaleY = s
                 }
+                .then(
+                    if (isNew && borders.highlightEnabled && borders.highlightColor.alpha > 0f) {
+                        Modifier
+                            .clip(shape)
+                            .background(borders.highlightColor)
+                            .padding(3.dp)
+                    } else {
+                        Modifier
+                    },
+                )
                 .clip(shape)
                 .background(container)
                 .then(
-                    if (isNew && LocalNewGradeBorders.current.chipEnabled) {
-                        Modifier.border(BorderStroke(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935)), shape)
+                    if (isNew && borders.highlightEnabled) {
+                        Modifier.border(BorderStroke(borders.chipWidth, borders.highlightColor), shape)
                     } else {
                         Modifier
                     },
@@ -469,6 +484,66 @@ fun GradePill(
                     null
                 },
             )
+        }
+    }
+}
+
+/** Палитра для настройки цветов новых оценок. */
+val NewGradeColorOptions = listOf(
+    0xFFE53935.toInt(),
+    0xFFFB8C00.toInt(),
+    0xFFFFB300.toInt(),
+    0xFF43A047.toInt(),
+    0xFF00897B.toInt(),
+    0xFF1E88E5.toInt(),
+    0xFF5E35B1.toInt(),
+    0xFFD81B60.toInt(),
+    0xFF546E7A.toInt(),
+)
+
+/** Ряд круглых образцов цвета с галочкой у выбранного. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NewGradeColorPicker(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        NewGradeColorOptions.forEach { argb ->
+            val isSelected = selected == argb
+            val swatch = Color(argb)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+                                CircleShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(argb) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = if (swatch.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }

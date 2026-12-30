@@ -46,6 +46,7 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import ru.orbita.shared.core.AppConfig
 import ru.orbita.shared.data.local.OrbitaDatabase
+import ru.orbita.shared.data.local.OrbitaMigrations
 import ru.orbita.shared.data.remote.AppJson
 
 private const val BG_REFRESH_ID = "ru.orbdiary.ios.refresh"
@@ -93,7 +94,9 @@ actual fun platformSettingsPath(): String =
 actual fun createDatabase(): OrbitaDatabase =
     Room.databaseBuilder<OrbitaDatabase>(
         name = "${documentsDir()}/${AppConfig.DB_NAME}",
-    ).setDriver(BundledSQLiteDriver()).build()
+    ).setDriver(BundledSQLiteDriver())
+        .addMigrations(OrbitaMigrations.MIGRATION_1_2)
+        .build()
 
 actual fun createPlatformHttpClient(config: HttpClientConfig<*>.() -> Unit): HttpClient =
     HttpClient(Darwin) { config() }

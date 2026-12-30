@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import ru.orbita.shared.OrbitaAndroid
 import ru.orbita.shared.core.AppConfig
 import ru.orbita.shared.data.local.OrbitaDatabase
+import ru.orbita.shared.data.local.OrbitaMigrations
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
@@ -60,7 +61,9 @@ actual fun createDatabase(): OrbitaDatabase =
         OrbitaAndroid.appContext,
         OrbitaDatabase::class.java,
         AppConfig.DB_NAME,
-    ).setDriver(BundledSQLiteDriver()).build()
+    ).setDriver(BundledSQLiteDriver())
+        .addMigrations(OrbitaMigrations.MIGRATION_1_2)
+        .build()
 
 actual fun createPlatformHttpClient(config: HttpClientConfig<*>.() -> Unit): HttpClient =
     HttpClient(OkHttp) { config() }

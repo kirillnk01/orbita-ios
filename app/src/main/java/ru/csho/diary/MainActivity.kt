@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.AlertDialog
@@ -59,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +82,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import ru.csho.diary.core.AppIconManager
 import ru.csho.diary.core.BatteryOptimization
 import ru.csho.diary.core.DemoConfig
 import ru.csho.diary.ui.AppViewModel
@@ -96,6 +98,9 @@ import ru.csho.diary.ui.auth.LoginScreen
 import ru.csho.diary.ui.components.AppBackground
 import ru.csho.diary.ui.components.NavPanel
 import ru.csho.diary.ui.components.NavPanelItem
+import ru.csho.diary.ui.components.FeatureTutorialOverlay
+import ru.csho.diary.ui.components.TutorialAnchors
+import ru.csho.diary.ui.components.TutorialPage
 import ru.csho.diary.ui.components.UpdatePromptDialog
 import ru.csho.diary.ui.components.rememberAppUpdater
 import ru.csho.diary.ui.navigation.DeepLinkHandler
@@ -111,6 +116,7 @@ import ru.csho.diary.ui.screens.DashboardSettingsScreen
 import ru.csho.diary.ui.screens.DebugScreen
 import ru.csho.diary.ui.screens.DemoModeScreen
 import ru.csho.diary.ui.screens.DiagnosticsScreen
+import ru.csho.diary.ui.screens.GradeSettingsScreen
 import ru.csho.diary.ui.screens.GradesScreen
 import ru.csho.diary.ui.screens.HolidayScreen
 import ru.csho.diary.ui.screens.HomeScreen
@@ -120,6 +126,7 @@ import ru.csho.diary.ui.screens.NotesScreen
 import ru.csho.diary.ui.screens.NotificationsSettingsScreen
 import ru.csho.diary.ui.screens.OnboardingScreen
 import ru.csho.diary.ui.screens.PrivacyPolicyScreen
+import ru.csho.diary.ui.screens.ReportCardGeneratorScreen
 import ru.csho.diary.ui.screens.ReportCardScreen
 import ru.csho.diary.ui.screens.ResultsScreen
 import ru.csho.diary.ui.screens.ScheduleScreen
@@ -136,12 +143,14 @@ import kotlin.math.sqrt
 
 class MainActivity : FragmentActivity() {
     private var pendingDeepLink by mutableStateOf<String?>(null)
+    private var pendingWebToken by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingDeepLink = routeFromIntent(intent)
+        pendingWebToken = webTokenFromIntent(intent)
 
         // Тестовый хук: позволяет androidTest стартовать сразу с экрана входа.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("ui_test", false)) {
@@ -164,6 +173,15 @@ class MainActivity : FragmentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            // Иконка на рабочем столе меняется только вручную в «Оформлении».
+            // По умолчанию — светлая; ждём загрузки настроек, чтобы не мигать.
+            val ready by vm.ready.collectAsStateWithLifecycle()
+            LaunchedEffect(ready, settings.appIconDark) {
+                if (ready) {
+                    runCatching { AppIconManager.apply(applicationContext, settings.appIconDark) }
+                }
+            }
+
             LaunchedEffect(dark) {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !dark
@@ -177,6 +195,8 @@ class MainActivity : FragmentActivity() {
                     factory = factory,
                     deepLink = pendingDeepLink,
                     onDeepLinkConsumed = { pendingDeepLink = null },
+                    webToken = pendingWebToken,
+                    onWebTokenConsumed = { pendingWebToken = null },
                 )
             }
         }
@@ -186,15 +206,23 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         routeFromIntent(intent)?.let { pendingDeepLink = it }
+        webTokenFromIntent(intent)?.let { pendingWebToken = it }
     }
 
     private fun routeFromIntent(intent: Intent?): String? =
         DeepLinkHandler.routeFor(intent?.data)
+
+    /** `orbitaweb://<token>` — токен входа в веб-версию. */
+    private fun webTokenFromIntent(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (!data.scheme.equals("orbitaweb", ignoreCase = true)) return null
+        return (data.host ?: data.lastPathSegment)?.trim()?.takeIf { it.isNotBlank() }
+    }
 }
 
 private data class TabSpec(val route: Route, val label: String, val icon: ImageVector)
 
-// Четыре таба: инструменты и сервисы живут внутри «Ещё» как ровная сетка.
+// Четыре раздела в плавающей пилюле.
 private val tabs = listOf(
     TabSpec(Route.Home, "Главная", Icons.Rounded.Home),
     TabSpec(Route.Schedule, "Дневник", Icons.Rounded.CalendarMonth),
@@ -208,6 +236,8 @@ private fun AppRoot(
     factory: AppVmFactory,
     deepLink: String?,
     onDeepLinkConsumed: () -> Unit,
+    webToken: String?,
+    onWebTokenConsumed: () -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -314,6 +344,30 @@ private fun AppRoot(
         )
     }
 
+    val showWebLoginDialog = webToken != null && ready && lockChecked && settings.onboardingDone &&
+        account != null && !locked
+    if (showWebLoginDialog && webToken != null) {
+        AlertDialog(
+            onDismissRequest = onWebTokenConsumed,
+            title = { Text("Вход в веб-версию на ПК") },
+            text = {
+                Text(
+                    "Точно ли вы хотите войти в свой аккаунт Орбиты в браузере на компьютере? " +
+                        "Никому не передавайте этот QR-код.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.confirmWebLogin(webToken)
+                    onWebTokenConsumed()
+                }) { Text("Да, войти") }
+            },
+            dismissButton = {
+                TextButton(onClick = onWebTokenConsumed) { Text("Отмена") }
+            },
+        )
+    }
+
     ShakePanic(
         enabled = settings.panicEnabled && settings.shakePanic && account != null && !locked,
         onShake = { vm.panic() },
@@ -370,6 +424,7 @@ private fun AppRoot(
                     }
                 }
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
@@ -402,12 +457,11 @@ private fun AppRoot(
                                         )
                                     },
                                     selectedKey = selectedKey,
+                                    showLabels = settings.navStyle != 2,
                                     onSelect = { key ->
                                         tabs.firstOrNull { it.route::class.simpleName == key }
                                             ?.let { navigateTab(it.route) }
                                     },
-                                    showLabels = settings.navStyle != 2,
-                                    labelsForSelectedOnly = false,
                                     modifier = Modifier
                                         .widthIn(max = 560.dp)
                                         .testTag("nav_panel"),
@@ -538,6 +592,17 @@ private fun AppRoot(
                                     navigateBack = ::goBack,
                                 )
                             }
+                            composable<Route.ReportGenerator> {
+                                val screenVm: GradesViewModel = viewModel(factory = factory)
+                                ReportCardGeneratorScreen(
+                                    vm = screenVm,
+                                    studentName = account?.name.orEmpty(),
+                                    studentClass = account?.grade.orEmpty(),
+                                    school = account?.school.orEmpty(),
+                                    accentSeed = settings.accentSeed,
+                                    navigateBack = ::goBack,
+                                )
+                            }
                             composable<Route.Tabel> {
                                 val screenVm: GradesViewModel = viewModel(factory = factory)
                                 val account by vm.activeAccount.collectAsStateWithLifecycle()
@@ -546,6 +611,7 @@ private fun AppRoot(
                                     studentName = account?.name.orEmpty(),
                                     studentClass = account?.grade.orEmpty(),
                                     school = account?.school.orEmpty(),
+                                    accentSeed = settings.accentSeed,
                                     navigateBack = ::goBack,
                                 )
                             }
@@ -564,7 +630,10 @@ private fun AppRoot(
                                 PrivacyPolicyScreen(navigateBack = ::goBack)
                             }
                             composable<Route.Appearance> {
-                                AppearanceScreen(vm = vm, navigateBack = ::goBack)
+                                AppearanceScreen(vm = vm, navigateBack = ::goBack, navigate = ::navigate)
+                            }
+                            composable<Route.GradeSettings> {
+                                GradeSettingsScreen(vm = vm, navigateBack = ::goBack)
                             }
                             composable<Route.Security> {
                                 SecurityScreen(vm = vm, navigateBack = ::goBack)
@@ -604,6 +673,79 @@ private fun AppRoot(
                         }
                     }
                 }
+
+                val tutorialPages: List<TutorialPage> = when {
+                    settings.tutorialDisabled -> emptyList()
+                    current?.hasRoute(Route.Home::class) == true && !settings.tutorialHomeCompleted -> listOf(
+                        TutorialPage("home_top", "Здесь можно быстро переключить профиль ребёнка, открыть поиск, уведомления и настройки."),
+                        TutorialPage("home_new_grades", "Если новых оценок больше двух — этот блок можно листать в сторону, чтобы увидеть все."),
+                        TutorialPage("nav_panel", "Переключайся между Главной, Дневником, Оценками и Ещё.", cardAbove = true),
+                    )
+                    current?.hasRoute(Route.Schedule::class) == true && !settings.tutorialScheduleCompleted -> listOf(
+                        TutorialPage("schedule_days", "Листай расписание свайпами влево-вправо или переключай по одному дню стрелками."),
+                        TutorialPage("schedule_lesson", "На любой урок можно нажать, чтобы открыть детали и найти тему урока в Google."),
+                    )
+                    current?.hasRoute(Route.Grades::class) == true && !settings.tutorialGradesCompleted -> listOf(
+                        TutorialPage("grades_chip", "Нажми на любую оценку, чтобы узнать точную дату, тему урока и ФИО учителя."),
+                        TutorialPage("grades_subject", "Нажми на сам предмет, чтобы открыть калькулятор оценок и проверить, как новые оценки изменят средний балл."),
+                    )
+                    else -> emptyList()
+                }
+                // Показываем только страницы, у которых есть якорь на экране:
+                // например, шаг про урок в дневнике скрыт, если на день уроков нет.
+                val shownTutorialPages = tutorialPages.filter {
+                    TutorialAnchors.rects.containsKey(it.anchor)
+                }
+                val finishTutorial = {
+                    val dest = current
+                    vm.update {
+                        when {
+                            dest?.hasRoute(Route.Home::class) == true -> it.setTutorialHomeCompleted()
+                            dest?.hasRoute(Route.Schedule::class) == true -> it.setTutorialScheduleCompleted()
+                            dest?.hasRoute(Route.Grades::class) == true -> it.setTutorialGradesCompleted()
+                        }
+                    }
+                }
+                var tutorialStep by remember(tutorialPages, current) { mutableStateOf(0) }
+                LaunchedEffect(tutorialPages, current) {
+                    if (tutorialPages.isEmpty()) return@LaunchedEffect
+                    // Ждём, пока экран загрузит данные и зарегистрирует якоря.
+                    // Раньше хватало двух кадров, и на «Оценках» обучение
+                    // закрывалось до появления списка предметов.
+                    val deadline = System.currentTimeMillis() + 12_000L
+                    while (
+                        tutorialPages.none { TutorialAnchors.rects.containsKey(it.anchor) } &&
+                        System.currentTimeMillis() < deadline
+                    ) {
+                        delay(120)
+                    }
+                    // Ни одной цели на экране нет — обучение закрываем,
+                    // чтобы подсказка не появлялась снова при каждом входе.
+                    if (tutorialPages.none { TutorialAnchors.rects.containsKey(it.anchor) }) {
+                        finishTutorial()
+                    }
+                }
+                val pageIndex = tutorialStep.coerceIn(0, (shownTutorialPages.lastIndex).coerceAtLeast(0))
+                val activePage = shownTutorialPages.getOrNull(pageIndex)
+                if (activePage != null) {
+                    FeatureTutorialOverlay(
+                        pages = shownTutorialPages,
+                        pageIndex = pageIndex,
+                        onNext = {
+                            if (pageIndex >= shownTutorialPages.lastIndex) {
+                                tutorialStep = 0
+                                finishTutorial()
+                            } else {
+                                tutorialStep = pageIndex + 1
+                            }
+                        },
+                        onSkip = {
+                            tutorialStep = 0
+                            vm.update { it.setTutorialDisabled(true) }
+                        },
+                    )
+                }
+                }
             }
         }
     }
@@ -614,7 +756,7 @@ private fun SplashScreen() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_logo),
+                painter = androidx.compose.ui.res.painterResource(ru.csho.diary.ui.theme.appLogoResource()),
                 contentDescription = null,
                 modifier = Modifier
                     .size(84.dp)

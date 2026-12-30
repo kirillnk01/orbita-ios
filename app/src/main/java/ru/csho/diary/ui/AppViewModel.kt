@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import android.net.Uri
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.csho.diary.work.WorkScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -408,6 +412,25 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    /** Переименовать профиль ученика. */
+    fun renameAccount(guid: String, name: String) {
+        val account = accounts.value.firstOrNull { it.guid == guid } ?: return
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            graph.auth.updateProfile(guid, clean, account.grade, account.school)
+            _events.emit("Имя профиля обновлено")
+        }
+    }
+
+    /** Имя родителя для приветствия на главной. */
+    fun setParentName(guid: String, parentName: String) {
+        viewModelScope.launch {
+            graph.auth.updateParentName(guid, parentName)
+            _events.emit("Имя родителя сохранено")
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             if (graph.settings.current().demoMode) {
@@ -421,6 +444,32 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 graph.auth.logoutEverywhere()
                 _events.emit("Вы вышли из аккаунта. Кэш сохранён для офлайн-доступа.")
             }
+        }
+    }
+
+    /** Полный сброс: аккаунты, токены, база, настройки, файлы и фоновые задачи. */
+    fun wipeAllData() {
+        viewModelScope.launch {
+            runCatching {
+                WorkScheduler.cancelAll(graph.appContext)
+                graph.auth.logoutEverywhere()
+                withContext(Dispatchers.IO) {
+                    graph.db.clearAllTables()
+                    graph.accountStore.clearAll()
+                    graph.appContext.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                    graph.appContext.filesDir.listFiles()?.forEach { child ->
+                        // DataStore-файл хранит пустые настройки; его удаление
+                        // на лету может сломать активный DataStore.
+                        if (child.name != "datastore") child.deleteRecursively()
+                    }
+                    ru.csho.diary.data.local.AccountCrypto.clearKeys()
+                }
+                graph.settings.resetAll()
+                ru.csho.diary.data.remote.DebugLogManager.clear()
+                _decoy.value = false
+                _locked.value = false
+            }
+            _events.emit("Все данные удалены")
         }
     }
 
@@ -472,6 +521,21 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
             if (graph.settings.current().haptics) {
                 // Тактильный отклик обрабатывается на уровне UI.
             }
+        }
+    }
+
+    /** Подтверждает вход в веб-версию на ПК: отправляет токен и сессию на мост. */
+    fun confirmWebLogin(token: String) {
+        viewModelScope.launch {
+            val active = graph.auth.current()
+            if (active == null) {
+                _events.emit("Нет активного профиля")
+                return@launch
+            }
+            val profiles = runCatching { graph.auth.sessionProfiles(active) }.getOrDefault(listOf(active))
+            ru.csho.diary.data.remote.WebBridgeClient.confirmLogin(token, active, profiles)
+                .onSuccess { _events.emit("Вход на ПК подтверждён!") }
+                .onFailure { _events.emit(it.message ?: "Не удалось подтвердить вход на ПК") }
         }
     }
 
@@ -527,6 +591,28 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 UnlockResult.DECOY
             }
             else -> UnlockResult.WRONG
+        }
+    }
+
+    /** Проверить PIN без разблокировки: нужно для анимации выхода с экрана блокировки. */
+    suspend fun verifyPin(pin: String): UnlockResult = when (graph.settings.verifyPin(pin)) {
+        ru.csho.diary.data.settings.PinCheck.MAIN -> UnlockResult.MAIN
+        ru.csho.diary.data.settings.PinCheck.DECOY -> UnlockResult.DECOY
+        else -> UnlockResult.WRONG
+    }
+
+    /** Применить результат проверки PIN: снять замок (и включить безопасный режим для тревожного PIN). */
+    fun completeUnlock(result: UnlockResult) {
+        when (result) {
+            UnlockResult.MAIN -> {
+                _decoy.value = false
+                _locked.value = false
+            }
+            UnlockResult.DECOY -> {
+                _decoy.value = true
+                _locked.value = false
+            }
+            UnlockResult.WRONG -> Unit
         }
     }
 

@@ -48,6 +48,12 @@ interface AccountDao {
 
     @Query("UPDATE accounts SET name = :name, grade = :grade, school = :school WHERE guidHash = :guidHash")
     suspend fun updateProfileByHash(guidHash: String, name: String, grade: String, school: String)
+
+    @Query("UPDATE accounts SET parentName = :parentName WHERE guidHash = :guidHash")
+    suspend fun updateParentNameByHash(guidHash: String, parentName: String?)
+
+    @Query("DELETE FROM accounts")
+    suspend fun clearAll()
 }
 
 @Dao

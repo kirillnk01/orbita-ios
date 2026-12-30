@@ -83,6 +83,7 @@ import ru.csho.diary.ui.components.SmallPill
 import ru.csho.diary.ui.components.StickerBadge
 import ru.csho.diary.ui.screens.PrivacyPolicyDialog
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.theme.appLogoResource
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -158,7 +159,7 @@ fun LoginScreen(vm: AppViewModel) {
         Spacer(Modifier.height(Spacing.xl))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(R.drawable.ic_app_logo),
+                painter = painterResource(appLogoResource()),
                 contentDescription = null,
                 modifier = Modifier
                     .size(104.dp)

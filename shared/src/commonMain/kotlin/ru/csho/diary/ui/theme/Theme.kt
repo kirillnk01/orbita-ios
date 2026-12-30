@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -21,12 +22,17 @@ val LocalWallpaper = staticCompositionLocalOf { WallpaperStyle() }
 val LocalCorner = compositionLocalOf { 28.dp }
 val LocalGradeShape = staticCompositionLocalOf<Shape> { WaveShape(petals = 8, amp = 0.10) }
 
-/** Настройки обводки новых оценок: отдельно чипы и карточки предметов. */
+/** Выбрана ли тёмная иконка приложения (влияет на иконку внутри приложения). */
+val LocalAppIconDark = staticCompositionLocalOf { false }
+
+/** Единое выделение новых оценок: цветной ореол и рамка чипов, рамка карточек. */
 data class NewGradeBorders(
-    val chipEnabled: Boolean = false,
+    val highlightEnabled: Boolean = true,
     val chipWidth: Dp = 2.dp,
     val cardEnabled: Boolean = false,
     val cardWidth: Dp = 2.dp,
+    val highlightColor: Color = Color(0xFFFFB300),
+    val cardColor: Color = Color(0xFFE53935),
 )
 
 val LocalNewGradeBorders = compositionLocalOf { NewGradeBorders() }
@@ -80,11 +86,14 @@ fun CshoTheme(
         ),
         LocalCorner provides cornerDp(settings.cornerStyle),
         LocalGradeShape provides gradeShape(settings.gradeShape),
+        LocalAppIconDark provides settings.appIconDark,
         LocalNewGradeBorders provides NewGradeBorders(
-            chipEnabled = settings.newGradeChipBorderEnabled,
+            highlightEnabled = settings.newGradeHighlightEnabled,
             chipWidth = settings.newGradeChipBorderWidthDp.dp,
             cardEnabled = settings.newGradeCardBorderEnabled,
             cardWidth = settings.newGradeCardBorderWidthDp.dp,
+            highlightColor = Color(settings.newGradeHighlightColor),
+            cardColor = Color(settings.newGradeCardBorderColor),
         ),
     ) {
         MaterialTheme(

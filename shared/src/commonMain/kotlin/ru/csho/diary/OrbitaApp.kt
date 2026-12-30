@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.School
@@ -73,6 +72,9 @@ import ru.csho.diary.ui.auth.LoginScreen
 import ru.csho.diary.ui.components.AppBackground
 import ru.csho.diary.ui.components.NavPanel
 import ru.csho.diary.ui.components.NavPanelItem
+import ru.csho.diary.ui.components.FeatureTutorialOverlay
+import ru.csho.diary.ui.components.TutorialAnchors
+import ru.csho.diary.ui.components.TutorialPage
 import ru.csho.diary.ui.components.UpdatePromptDialog
 import ru.csho.diary.ui.components.rememberAppUpdater
 import ru.csho.diary.ui.navigation.Route
@@ -87,6 +89,7 @@ import ru.csho.diary.ui.screens.DashboardSettingsScreen
 import ru.csho.diary.ui.screens.DebugScreen
 import ru.csho.diary.ui.screens.DemoModeScreen
 import ru.csho.diary.ui.screens.DiagnosticsScreen
+import ru.csho.diary.ui.screens.GradeSettingsScreen
 import ru.csho.diary.ui.screens.GradesScreen
 import ru.csho.diary.ui.screens.HolidayScreen
 import ru.csho.diary.ui.screens.HomeScreen
@@ -96,6 +99,7 @@ import ru.csho.diary.ui.screens.NotesScreen
 import ru.csho.diary.ui.screens.NotificationsSettingsScreen
 import ru.csho.diary.ui.screens.OnboardingScreen
 import ru.csho.diary.ui.screens.PrivacyPolicyScreen
+import ru.csho.diary.ui.screens.ReportCardGeneratorScreen
 import ru.csho.diary.ui.screens.ReportCardScreen
 import ru.csho.diary.ui.screens.ResultsScreen
 import ru.csho.diary.ui.screens.ScheduleScreen
@@ -108,6 +112,7 @@ import ru.csho.diary.ui.screens.ToolsScreen
 import ru.csho.diary.ui.screens.UpdateScreen
 import ru.csho.diary.ui.screens.WidgetsScreen
 import ru.csho.diary.ui.theme.CshoTheme
+import ru.csho.diary.platform.platformSetAppIcon
 
 private class TabSpec(
     val route: Route,
@@ -115,7 +120,7 @@ private class TabSpec(
     val icon: ImageVector,
 )
 
-// Четыре таба: инструменты и сервисы живут внутри «Ещё» как ровная сетка.
+// Пять разделов в плавающей пилюле: без подписей, только иконки.
 private val tabs = listOf(
     TabSpec(Route.Home, "Главная", Icons.Rounded.Home),
     TabSpec(Route.Schedule, "Дневник", Icons.Rounded.CalendarMonth),
@@ -129,6 +134,10 @@ fun OrbitaApp() {
     val vm = remember { AppViewModel(AppGraph) }
     val factory = remember { AppVmFactory(AppGraph) }
     val settings by vm.settings.collectAsStateWithLifecycle()
+    // Иконка приложения (Светлая / Тёмная) — синхронизируем с рабочим столом iOS.
+    LaunchedEffect(settings.appIconDark) {
+        platformSetAppIcon(settings.appIconDark)
+    }
     CshoTheme(settings = settings) {
         AppRoot(vm = vm, factory = factory)
     }
@@ -229,6 +238,7 @@ private fun AppRoot(
                     }
                 }
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
@@ -258,12 +268,11 @@ private fun AppRoot(
                                         )
                                     },
                                     selectedKey = selectedKey,
+                                    showLabels = settings.navStyle != 2,
                                     onSelect = { key ->
                                         tabs.firstOrNull { it.route::class.simpleName == key }
                                             ?.let { navigateTab(it.route) }
                                     },
-                                    showLabels = settings.navStyle != 2,
-                                    labelsForSelectedOnly = false,
                                     modifier = Modifier
                                         .widthIn(max = 560.dp)
                                         .testTag("nav_panel"),
@@ -391,6 +400,19 @@ private fun AppRoot(
                                     studentName = active?.name.orEmpty(),
                                     studentClass = active?.grade.orEmpty(),
                                     school = active?.school.orEmpty(),
+                                    accentSeed = settings.accentSeed,
+                                    navigateBack = ::goBack,
+                                )
+                            }
+                            composable<Route.ReportGenerator> {
+                                val screenVm: GradesViewModel = remember { factory.grades() }
+                                val active by vm.activeAccount.collectAsStateWithLifecycle()
+                                ReportCardGeneratorScreen(
+                                    vm = screenVm,
+                                    studentName = active?.name.orEmpty(),
+                                    studentClass = active?.grade.orEmpty(),
+                                    school = active?.school.orEmpty(),
+                                    accentSeed = settings.accentSeed,
                                     navigateBack = ::goBack,
                                 )
                             }
@@ -409,7 +431,10 @@ private fun AppRoot(
                                 PrivacyPolicyScreen(navigateBack = ::goBack)
                             }
                             composable<Route.Appearance> {
-                                AppearanceScreen(vm = vm, navigateBack = ::goBack)
+                                AppearanceScreen(vm = vm, navigateBack = ::goBack, navigate = ::navigate)
+                            }
+                            composable<Route.GradeSettings> {
+                                GradeSettingsScreen(vm = vm, navigateBack = ::goBack)
                             }
                             composable<Route.Security> {
                                 SecurityScreen(vm = vm, navigateBack = ::goBack)
@@ -443,6 +468,73 @@ private fun AppRoot(
                             }
                         }
                     }
+                }
+
+                val tutorialPages: List<TutorialPage> = when {
+                    settings.tutorialDisabled -> emptyList()
+                    current?.hasRoute(Route.Home::class) == true && !settings.tutorialHomeCompleted -> listOf(
+                        TutorialPage("home_top", "Здесь можно быстро переключить профиль ребёнка, открыть поиск, уведомления и настройки."),
+                        TutorialPage("home_new_grades", "Если новых оценок больше двух — этот блок можно листать в сторону, чтобы увидеть все."),
+                        TutorialPage("nav_panel", "Переключайся между Главной, Дневником, Оценками и Ещё.", cardAbove = true),
+                    )
+                    current?.hasRoute(Route.Schedule::class) == true && !settings.tutorialScheduleCompleted -> listOf(
+                        TutorialPage("schedule_days", "Листай расписание свайпами влево-вправо или переключай по одному дню стрелками."),
+                        TutorialPage("schedule_lesson", "На любой урок можно нажать, чтобы открыть детали и найти тему урока в Google."),
+                    )
+                    current?.hasRoute(Route.Grades::class) == true && !settings.tutorialGradesCompleted -> listOf(
+                        TutorialPage("grades_chip", "Нажми на любую оценку, чтобы узнать точную дату, тему урока и ФИО учителя."),
+                        TutorialPage("grades_subject", "Нажми на сам предмет, чтобы открыть калькулятор оценок и проверить, как новые оценки изменят средний балл."),
+                    )
+                    else -> emptyList()
+                }
+                // Показываем только страницы, у которых есть якорь на экране:
+                // например, шаг про урок в дневнике скрыт, если на день уроков нет.
+                val shownTutorialPages = tutorialPages.filter {
+                    TutorialAnchors.rects.containsKey(it.anchor)
+                }
+                val finishTutorial = {
+                    val dest = current
+                    vm.update {
+                        when {
+                            dest?.hasRoute(Route.Home::class) == true -> it.setTutorialHomeCompleted()
+                            dest?.hasRoute(Route.Schedule::class) == true -> it.setTutorialScheduleCompleted()
+                            dest?.hasRoute(Route.Grades::class) == true -> it.setTutorialGradesCompleted()
+                        }
+                    }
+                }
+                var tutorialStep by remember(tutorialPages, current) { mutableStateOf(0) }
+                LaunchedEffect(tutorialPages, current) {
+                    if (tutorialPages.isNotEmpty()) {
+                        // Даём экрану разложиться, чтобы якоря успели зарегистрироваться.
+                        androidx.compose.runtime.withFrameNanos { }
+                        androidx.compose.runtime.withFrameNanos { }
+                        // Ни одной цели на экране нет — обучение закрываем,
+                        // чтобы подсказка не появлялась снова при каждом входе.
+                        if (tutorialPages.none { TutorialAnchors.rects.containsKey(it.anchor) }) {
+                            finishTutorial()
+                        }
+                    }
+                }
+                val pageIndex = tutorialStep.coerceIn(0, (shownTutorialPages.lastIndex).coerceAtLeast(0))
+                val activePage = shownTutorialPages.getOrNull(pageIndex)
+                if (activePage != null) {
+                    FeatureTutorialOverlay(
+                        pages = shownTutorialPages,
+                        pageIndex = pageIndex,
+                        onNext = {
+                            if (pageIndex >= shownTutorialPages.lastIndex) {
+                                tutorialStep = 0
+                                finishTutorial()
+                            } else {
+                                tutorialStep = pageIndex + 1
+                            }
+                        },
+                        onSkip = {
+                            tutorialStep = 0
+                            vm.update { it.setTutorialDisabled(true) }
+                        },
+                    )
+                }
                 }
             }
         }

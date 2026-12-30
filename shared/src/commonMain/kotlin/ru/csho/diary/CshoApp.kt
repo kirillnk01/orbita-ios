@@ -63,6 +63,7 @@ object AppGraph {
         demo = DemoManager(db, accountStore, auth, settings)
         announcements = AnnouncementsRepository()
         Notifications.createChannels()
+        runCatching { ru.csho.diary.data.remote.DebugLogManager.cleanupOldLogs() }
 
         scope.launch {
             runCatching { auth.bootstrap() }

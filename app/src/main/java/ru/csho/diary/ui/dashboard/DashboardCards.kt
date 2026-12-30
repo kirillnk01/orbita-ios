@@ -117,6 +117,7 @@ fun DashboardWidget(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
         container = container,
+        shapeOverride = ru.csho.diary.ui.theme.LocalWidgetShape.current,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(

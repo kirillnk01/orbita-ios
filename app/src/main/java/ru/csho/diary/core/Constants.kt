@@ -42,6 +42,8 @@ object AppConfig {
     const val APP_LABEL = "Орбита"
     const val APP_FULL_NAME = "Электронный дневник"
     const val PRIVACY_URL = "https://chso.kirillnk.cc.cd/privacy.html"
+    /** Облачный мост «Орбита Web»: вход в веб-версию по QR-коду. */
+    const val WEB_BRIDGE_URL = "https://functions.yandexcloud.net/d4e150ukpboflsq2j95e"
     const val SUPPORT_URL = "https://github.com/kirillnk01/csho/issues"
     const val USER_AGENT = "CshoDiary/1.0 (Android; offline-first)"
     const val CONNECT_TIMEOUT_SECONDS = 8L

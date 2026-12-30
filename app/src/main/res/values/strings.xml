@@ -9,4 +9,8 @@
     <string name="shortcut_tomorrow">Расписание на завтра</string>
     <string name="shortcut_grades">Новые оценки</string>
     <string name="shortcut_calculator">Калькулятор оценок</string>
+    <string name="widget_next_lesson">Следующий урок</string>
+    <string name="widget_homework">Домашнее задание</string>
+    <string name="widget_subject_averages">Оценки по предметам</string>
+    <string name="widget_bells">Звонки</string>
 </resources>

@@ -71,6 +71,15 @@ object AccountCrypto {
         )
     }
 
+    /** Удаляет ключи шифрования аккаунтов из Keystore (полный сброс данных). */
+    fun clearKeys() = synchronized(this) {
+        runCatching {
+            val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+            if (keyStore.containsAlias(AES_ALIAS)) keyStore.deleteEntry(AES_ALIAS)
+            if (keyStore.containsAlias(HMAC_ALIAS)) keyStore.deleteEntry(HMAC_ALIAS)
+        }
+    }
+
     private fun aesKey(): SecretKey = synchronized(this) {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(AES_ALIAS, null) as? SecretKey) ?: run {

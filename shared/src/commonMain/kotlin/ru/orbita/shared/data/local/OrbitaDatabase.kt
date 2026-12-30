@@ -4,6 +4,9 @@ import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 @Database(
     entities = [
@@ -22,7 +25,7 @@ import androidx.room.RoomDatabaseConstructor
         SyncMetaEntity::class,
         ArchiveEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @ConstructedBy(OrbitaDatabaseConstructor::class)
@@ -45,4 +48,14 @@ abstract class OrbitaDatabase : RoomDatabase() {
 
 expect object OrbitaDatabaseConstructor : RoomDatabaseConstructor<OrbitaDatabase> {
     override fun initialize(): OrbitaDatabase
+}
+
+/** Миграции локальной базы аккаунтов и кэша. */
+object OrbitaMigrations {
+    /** v1 → v2: имя родителя в профилях (для приветствия и подписи). */
+    val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE accounts ADD COLUMN parentName TEXT")
+        }
+    }
 }

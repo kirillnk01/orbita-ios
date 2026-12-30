@@ -26,12 +26,14 @@ sealed interface Route {
     @Serializable data object Analytics : Route
     @Serializable data object Calculator : Route
     @Serializable data object ReportCard : Route
+    @Serializable data object ReportGenerator : Route
     @Serializable data object Tabel : Route
     @Serializable data object Update : Route
 
     @Serializable data object Settings : Route
     @Serializable data object Privacy : Route
     @Serializable data object Appearance : Route
+    @Serializable data object GradeSettings : Route
     @Serializable data object Security : Route
     @Serializable data object Notifications : Route
     @Serializable data object Data : Route
@@ -66,11 +68,13 @@ fun String.asRoute(): Route = when {
     this == "analytics" -> Route.Analytics
     this == "calculator" -> Route.Calculator
     this == "report_card" -> Route.ReportCard
+    this == "report_generator" -> Route.ReportGenerator
     this == "tabel" -> Route.Tabel
     this == "update" -> Route.Update
     this == "settings" -> Route.Settings
     this == "privacy" -> Route.Privacy
     this == "appearance" -> Route.Appearance
+    this == "grade_settings" -> Route.GradeSettings
     this == "security" -> Route.Security
     this == "notifications" -> Route.Notifications
     this == "data" -> Route.Data

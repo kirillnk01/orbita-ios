@@ -78,6 +78,7 @@ import ru.csho.diary.ui.components.AppCard
 import ru.csho.diary.ui.components.BouncyFilterChip
 import ru.csho.diary.ui.components.PillButton
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.theme.appLogoResource
 import ru.csho.diary.ui.theme.pill
 import java.io.File
 
@@ -115,6 +116,7 @@ fun ResultsScreen(
     navigateBack: () -> Unit,
     studentClass: String = "",
     school: String = "",
+    accentSeed: Int = 0,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -220,13 +222,14 @@ fun ResultsScreen(
                 .fillMaxWidth()
                 .weight(1f),
         ) { page ->
+            val isTabelPage = page == RESULT_PAGES - 1
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.screen, vertical = 0.dp)
-                    .padding(top = Spacing.m, bottom = Spacing.l),
-                verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                    .padding(horizontal = if (isTabelPage) 0.dp else Spacing.screen, vertical = 0.dp)
+                    .padding(top = if (isTabelPage) 0.dp else Spacing.m, bottom = Spacing.l),
+                verticalArrangement = if (isTabelPage) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(Spacing.m),
             ) {
                 when (page) {
                     0 -> ResultsIntroPage(
@@ -242,27 +245,14 @@ fun ResultsScreen(
                     )
                     2 -> ResultsAttendancePage(attendance = attendance)
                     3 -> ResultsSubjectsPage(best = best, attention = attention)
-                    else -> ResultsTabelPage(
+                    else -> ReportCardGeneratorScreen(
+                        vm = vm,
                         studentName = studentName,
                         studentClass = studentClass,
                         school = school,
-                        periodName = periodName,
-                        stats = stats,
-                        kindLabel = kindLabel,
-                        graphicsLayer = graphicsLayer,
-                        message = message,
-                        onDownload = {
-                            scope.launch {
-                                runCatching {
-                                    val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                                    val uri = saveResultImage(context, bitmap)
-                                    shareResultImage(context, uri)
-                                    message = "Табель готов — откройте меню «Поделиться / Сохранить»"
-                                }.onFailure {
-                                    message = "Не удалось сохранить табель: ${it.message ?: "ошибка"}"
-                                }
-                            }
-                        },
+                        accentSeed = accentSeed,
+                        navigateBack = navigateBack,
+                        embedded = true,
                     )
                 }
             }
@@ -330,7 +320,7 @@ private fun ResultsIntroPage(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_app_logo),
+            painter = painterResource(appLogoResource()),
             contentDescription = "Иконка приложения Орбита",
             modifier = Modifier
                 .size(92.dp)

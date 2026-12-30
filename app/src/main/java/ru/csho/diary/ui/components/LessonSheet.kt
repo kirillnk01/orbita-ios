@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,11 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.csho.diary.domain.model.Lesson
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Search
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +47,15 @@ fun LessonDetailSheet(
     nextHomework: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    fun openTopicSearch() {
+        val query = Uri.encode("${lesson.subject} ${lesson.topic}".trim())
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query")),
+            )
+        }
+    }
     var note by remember(lesson.id) { mutableStateOf(lesson.homeworkNote) }
     var photo by remember(lesson.id) { mutableStateOf(lesson.homeworkPhoto) }
 
@@ -85,8 +94,23 @@ fun LessonDetailSheet(
             Spacer(Modifier.height(16.dp))
 
             if (lesson.topic.isNotBlank()) {
-                Text("Тема урока", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(lesson.topic, style = MaterialTheme.typography.bodyLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = { openTopicSearch() }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Тема урока", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(lesson.topic, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    androidx.compose.material3.Icon(
+                        Icons.Rounded.Search,
+                        contentDescription = "Найти в Google",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(18.dp),
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
             }
             if (lesson.previousHomework.isNotBlank()) {
@@ -103,21 +127,12 @@ fun LessonDetailSheet(
             val next = lesson.homework.trim()
                 .ifEmpty { nextHomework?.trim().orEmpty() }
             if (next.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Домашнее задание на следующий урок",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = {
-                        clipboard.setText(AnnotatedString(next))
-                    }) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.width(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Копировать")
-                    }
-                }
+                Text(
+                    "Домашнее задание на следующий урок",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(2.dp))
                 Text(next, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(12.dp))
             } else {

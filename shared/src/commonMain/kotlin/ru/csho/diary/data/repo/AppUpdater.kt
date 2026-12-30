@@ -46,7 +46,7 @@ interface AppUpdater {
 class NoopAppUpdater : AppUpdater {
     override val state: UpdateState = UpdateState.Idle
     override val prompt: UpdateInfo? = null
-    override val currentVersion: String = "36.15.02"
+    override val currentVersion: String = "40.09.05"
     override val supported: Boolean = false
     override fun check(auto: Boolean) = Unit
     override fun autoCheckOnce(enabled: Boolean) = Unit

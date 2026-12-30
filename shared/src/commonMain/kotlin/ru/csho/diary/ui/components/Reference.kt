@@ -325,8 +325,9 @@ data class NavPanelItem(
 )
 
 /**
- * Плавающая панель навигации M3: капсула `surfaceContainerHigh` без тени и
- * обводки. Активный пункт — овальный индикатор `secondaryContainer`.
+ * Плавающая панель навигации M3 Expressive: капсула surfaceContainerHigh
+ * с мягкой тенью. Неактивные пункты — круглые кнопки с тональным фоном,
+ * активный — плавно расширяющаяся капсула primaryContainer.
  */
 @Composable
 fun NavPanel(
@@ -334,39 +335,29 @@ fun NavPanel(
     selectedKey: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    showLabels: Boolean = false,
-    labelsForSelectedOnly: Boolean = false,
+    showLabels: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+        modifier = modifier.tutorialAnchor("nav_panel"),
+        shape = MaterialTheme.shapes.extraLarge,
         color = scheme.surfaceContainerHigh,
         contentColor = scheme.onSurface,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        tonalElevation = 2.dp,
+        shadowElevation = 8.dp,
     ) {
-        BoxWithConstraints(modifier = Modifier) {
-            val gap = 8.dp
-            val padding = 12.dp
-            val available = maxWidth - padding * 2 - gap * (items.size - 1).coerceAtLeast(0)
-            val itemWidth = (available / items.size.coerceAtLeast(1)).coerceIn(44.dp, 60.dp)
-            Row(
-                modifier = Modifier
-                    .padding(padding),
-                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEach { item ->
-                    NavPanelButton(
-                        item = item,
-                        selected = item.key == selectedKey,
-                        showLabel = showLabels,
-                        labelsForSelectedOnly = labelsForSelectedOnly,
-                        itemWidth = itemWidth,
-                        onClick = { onSelect(item.key) },
-                    )
-                }
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                NavPanelButton(
+                    item = item,
+                    selected = item.key == selectedKey,
+                    showLabel = showLabels && item.key == selectedKey,
+                    onClick = { onSelect(item.key) },
+                )
             }
         }
     }
@@ -377,16 +368,20 @@ private fun NavPanelButton(
     item: NavPanelItem,
     selected: Boolean,
     showLabel: Boolean,
-    labelsForSelectedOnly: Boolean,
-    itemWidth: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
-    val withLabel = showLabel || (labelsForSelectedOnly && selected)
     val scheme = MaterialTheme.colorScheme
     val interaction = rememberPressSource()
-    // Активный пункт — овальный индикатор secondaryContainer (как в M3 NavigationBar).
+    val width by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (showLabel) 116.dp else 56.dp,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "navItemWidth",
+    )
     val background by animateColorAsState(
-        targetValue = if (selected) scheme.secondaryContainer else Color.Transparent,
+        targetValue = if (selected) scheme.primaryContainer else scheme.onSurface.copy(alpha = 0.07f),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow,
@@ -394,21 +389,19 @@ private fun NavPanelButton(
         label = "navItemBackground",
     )
     val tint by animateColorAsState(
-        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
         animationSpec = tween(220),
         label = "navItemTint",
     )
-    val itemHeight = if (withLabel) 68.dp else 58.dp
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Box(
         modifier = Modifier
-            .width(itemWidth)
-            .height(itemHeight)
+            .width(width)
+            .height(56.dp)
             .then(if (item.testTag.isNotBlank()) Modifier.testTag(item.testTag) else Modifier)
-            .pressScale(interaction, pressedScale = 0.97f)
-            .clip(shape)
+            .pressScale(interaction, pressedScale = 0.94f)
+            .clip(CircleShape)
             .background(background)
             .selectable(
                 selected = selected,
@@ -424,12 +417,10 @@ private fun NavPanelButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (withLabel) {
-            // Активный пункт — сплошная таблетка secondaryContainer
-            // с иконкой и подписью внутри, как «Alarms» на референсе.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+        if (showLabel) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
                     imageVector = item.icon,
@@ -439,8 +430,8 @@ private fun NavPanelButton(
                 )
                 Text(
                     text = item.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = tint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

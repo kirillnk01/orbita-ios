@@ -1,4 +1,17 @@
 package ru.csho.diary.ui.screens
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import ru.csho.diary.ui.components.GradePill
+import kotlin.math.ceil
 
 import ru.csho.diary.ui.components.PillButton
 import androidx.compose.foundation.background
@@ -32,6 +45,7 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
@@ -106,6 +120,15 @@ fun ToolsScreen(navigate: (String) -> Unit) {
             navigate = navigate,
         )
         ToolRow(
+            left = ToolSpec(
+                Icons.Rounded.WorkspacePremium,
+                "Генератор табеля",
+                "Картинка для сторис, постов и мессенджеров",
+                "report_generator",
+            ),
+            navigate = navigate,
+        )
+        ToolRow(
             left = ToolSpec(Icons.Rounded.Search, "Поиск", "Темы и домашка", "search"),
             right = ToolSpec(Icons.Rounded.EditNote, "Заметки", "Мысли и дела", "notes"),
             navigate = navigate,
@@ -149,7 +172,7 @@ fun ToolsScreen(navigate: (String) -> Unit) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
             )
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(96.dp))
         }
     }
 }
@@ -250,30 +273,27 @@ private fun ToolCard(
 
 @Composable
 fun CalculatorScreen(navigateBack: () -> Unit) {
-    var marks by remember { mutableStateOf(listOf<Pair<Int, Double>>()) }
-    var target by remember { mutableStateOf(4) }
-    var weight by remember { mutableStateOf(1.0) }
+    var target by remember { mutableIntStateOf(5) }
+    val virtual = remember { mutableStateListOf<Int>() }
 
-    val sum = marks.sumOf { it.first * it.second }
-    val weightSum = marks.sumOf { it.second }
-    val average = if (weightSum > 0) sum / weightSum else 0.0
-    val threshold = when (target) {
-        5 -> 4.5
-        4 -> 3.5
-        3 -> 2.5
-        else -> 1.0
-    }
-    val required = when {
-        marks.isEmpty() -> 0.0
-        else -> threshold * (weightSum + 1) - sum
-    }
-    val predicted = when {
-        average >= 4.5 -> 5
-        average >= 3.5 -> 4
-        average >= 2.5 -> 3
-        average > 0 -> 2
-        else -> 0
-    }
+    // Отдельный калькулятор без реальных оценок: считаем прогноз
+    // по добавленным вручную отметкам, как в окне предмета.
+    val current = 0.0
+    val predicted = if (virtual.isNotEmpty()) virtual.sum().toDouble() / virtual.size else 0.0
+    val threshold = target - 0.5
+    val neededMarks = neededMarksToGoal(
+        sum = virtual.sumOf { it.toDouble() },
+        weight = virtual.size.toDouble(),
+        target = target,
+    )
+    val predictedProgress by animateFloatAsState(
+        targetValue = ((predicted - 2.0) / 3.0).coerceIn(0.0, 1.0).toFloat(),
+        label = "calcPredicted",
+    )
+    val currentProgress by animateFloatAsState(
+        targetValue = ((current - 2.0) / 3.0).coerceIn(0.0, 1.0).toFloat(),
+        label = "calcCurrent",
+    )
 
     Column(
         modifier = Modifier
@@ -285,138 +305,261 @@ fun CalculatorScreen(navigateBack: () -> Unit) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Средний балл", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            if (average > 0) FormatTools.number(average, 2) else "—",
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            if (predicted > 0) predicted.toString() else "—",
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text("прогноз", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    when {
-                        marks.isEmpty() -> "Добавьте оценки, чтобы посчитать средний балл."
-                        required <= 1.0 -> "Для цели «$target» уже достаточно текущих оценок."
-                        required > 5.0 -> "Одной оценки мало для цели «$target»: нужно ещё несколько пятёрок."
-                        else -> "Для цели «$target» следующая оценка должна быть не ниже ${FormatTools.number(required, 2)}."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(5, 4, 3).forEach { value ->
-                        FilterChip(
-                            selected = target == value,
-                            onClick = { target = value },
-                            label = { Text("Цель $value") },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text("Вес оценки", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1.0, 1.5, 2.0, 3.0).forEach { value ->
-                    FilterChip(
-                        selected = weight == value,
-                        onClick = { weight = value },
-                        label = { Text("×${FormatTools.number(value, 1)}") },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text("Добавить оценку", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (2..5).forEach { value ->
-                    FilledTonalButton(
-                        onClick = { marks = marks + (value to weight) },
+                    Text(
+                        "Что нужно для цели",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(value.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            if (marks.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text("Текущие оценки", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    marks.forEachIndexed { index, (value, markWeight) ->
-                        Row(
-                            modifier = Modifier
-                                .clip(MaterialTheme.shapes.pill)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "$value" + if (markWeight != 1.0) "×${FormatTools.number(markWeight, 1)}" else "",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
+                    )
+                    if (virtual.isNotEmpty()) {
+                        IconButton(onClick = { virtual.clear() }) {
                             Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Удалить",
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { marks = marks.filterIndexed { i, _ -> i != index } },
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Icons.Outlined.RestartAlt,
+                                contentDescription = "Сбросить оценки",
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                PillButton(
-                    onClick = { marks = emptyList() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Очистить") }
-            }
 
-            Spacer(Modifier.height(16.dp))
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                container = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-            ) {
-                Text(
-                    "Как считается",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 4, 3).forEach { mark ->
+                        FilterChip(
+                            selected = target == mark,
+                            onClick = { target = mark },
+                            shape = MaterialTheme.shapes.pill,
+                            label = { Text("Цель $mark") },
+                        )
+                    }
+                }
+
+                CalcGoalScale(
+                    current = current,
+                    predicted = predicted,
+                    target = threshold,
+                    currentProgress = currentProgress,
+                    predictedProgress = predictedProgress,
                 )
-                Spacer(Modifier.height(4.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    CalcGoalLegend(
+                        color = MaterialTheme.colorScheme.primary,
+                        title = "Сейчас",
+                        value = "—",
+                    )
+                    CalcGoalLegend(
+                        color = MaterialTheme.colorScheme.tertiary,
+                        title = "Прогноз",
+                        value = if (virtual.isEmpty()) "—" else FormatTools.number(predicted, 2),
+                    )
+                    CalcGoalLegend(
+                        color = MaterialTheme.colorScheme.secondary,
+                        title = "Цель",
+                        value = target.toString(),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+
                 Text(
-                    "Средний балл = сумма (оценка × вес) / сумма весов. " +
-                        "Вес можно узнать у учителя: контрольные обычно весят больше.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                    "Симуляция: добавьте оценки кнопками ниже",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(listOf(5, 4, 3, 2), key = { it }) { mark ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { virtual.add(mark) },
+                            shape = MaterialTheme.shapes.pill,
+                            label = {
+                                Text(
+                                    "+ $mark",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            },
+                        )
+                    }
+                }
+
+                if (virtual.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        virtual.forEach { mark ->
+                            GradePill(value = mark, compact = true, modifier = Modifier.alpha(0.7f))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Прогноз: " + FormatTools.number(predicted, 2),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    goalMessage(target = target, neededMarks = neededMarks),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+/** Шкала 2.0–5.0: прогноз и отметка цели. */
+@Composable
+private fun CalcGoalScale(
+    current: Double,
+    predicted: Double,
+    target: Double,
+    currentProgress: Float,
+    predictedProgress: Float,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val targetProgress = ((target - 2.0) / 3.0).coerceIn(0.0, 1.0).toFloat()
+    Column(Modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+        ) {
+            val trackHeight = 10.dp.toPx()
+            val y = size.height / 2f
+            val inset = 8.dp.toPx()
+            val usable = (size.width - inset * 2).coerceAtLeast(1f)
+            fun x(progress: Float) = inset + usable * progress
+
+            drawLine(
+                color = scheme.surfaceVariant,
+                start = Offset(inset, y),
+                end = Offset(inset + usable, y),
+                strokeWidth = trackHeight,
+                cap = StrokeCap.Round,
+            )
+            if (predicted > 0) {
+                drawLine(
+                    color = scheme.tertiary.copy(alpha = 0.45f),
+                    start = Offset(inset, y),
+                    end = Offset(x(predictedProgress), y),
+                    strokeWidth = trackHeight,
+                    cap = StrokeCap.Round,
+                )
+            }
+            if (current > 0) {
+                drawLine(
+                    color = scheme.primary,
+                    start = Offset(inset, y),
+                    end = Offset(x(currentProgress), y),
+                    strokeWidth = trackHeight,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawLine(
+                color = scheme.secondary,
+                start = Offset(x(targetProgress), y - 14.dp.toPx()),
+                end = Offset(x(targetProgress), y + 14.dp.toPx()),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            if (predicted > 0) {
+                drawCircle(
+                    color = scheme.tertiary,
+                    radius = 6.dp.toPx(),
+                    center = Offset(x(predictedProgress), y),
+                )
+            }
+            if (current > 0) {
+                drawCircle(
+                    color = scheme.primary,
+                    radius = 7.dp.toPx(),
+                    center = Offset(x(currentProgress), y),
                 )
             }
         }
-        Spacer(Modifier.height(28.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("2", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text("3", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text("4", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text("5", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        }
     }
+}
+
+@Composable
+private fun CalcGoalLegend(color: Color, title: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(Modifier.width(6.dp))
+        Column {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Минимальное число оценок [target], нужное для среднего не ниже `target - 0.5`. */
+private fun neededMarksToGoal(sum: Double, weight: Double, target: Int): Int? {
+    if (weight <= 0.0) return null
+    val threshold = target - 0.5
+    if (sum / weight >= threshold) return 0
+    val step = target - threshold
+    if (step <= 0.0) return null
+    return ceil((threshold * weight - sum) / step).toInt().coerceAtLeast(1)
+}
+
+private fun goalMessage(target: Int, neededMarks: Int?): String = when {
+    neededMarks == null -> "Добавьте хотя бы одну оценку — и посчитаем, сколько нужно до цели."
+    neededMarks <= 0 -> "Цель достигнута! Средний балл уже тянет на $target."
+    else -> "До цели $target осталось получить " +
+        "${countWord(neededMarks)} ${markWord(target, neededMarks)}."
+}
+
+private fun countWord(count: Int): String = when (count) {
+    1 -> "одну"
+    2 -> "две"
+    3 -> "три"
+    4 -> "четыре"
+    5 -> "пять"
+    6 -> "шесть"
+    7 -> "семь"
+    8 -> "восемь"
+    9 -> "девять"
+    10 -> "десять"
+    else -> count.toString()
+}
+
+private fun markWord(target: Int, count: Int): String {
+    val forms = when (target) {
+        5 -> Triple("пятёрку", "пятёрки", "пятёрок")
+        4 -> Triple("четвёрку", "четвёрки", "четвёрок")
+        3 -> Triple("тройку", "тройки", "троек")
+        2 -> Triple("двойку", "двойки", "двоек")
+        else -> Triple("оценку", "оценки", "оценок")
+    }
+    return FormatTools.plural(count, forms.first, forms.second, forms.third)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -13,12 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ru.csho.diary.R
 import ru.csho.diary.domain.model.AppSettings
 
 val LocalWallpaper = staticCompositionLocalOf { WallpaperStyle() }
@@ -30,17 +32,30 @@ val LocalCorner = compositionLocalOf { 28.dp }
  * Форма плашек оценок. По умолчанию — «печенька», как в эталоне.
  * В «Оформлении» можно выбрать круг или скруглённый квадрат.
  */
-val LocalGradeShape = staticCompositionLocalOf<Shape> { WaveShape(petals = 8, amp = 0.10) }
+val LocalGradeShape = staticCompositionLocalOf<Shape> { RoundedPolygonShape(MaterialShapes.Cookie9Sided) }
 
-/** Настройки обводки новых оценок: отдельно чипы и карточки предметов. */
+/** Форма карточек-виджетов на главной. null — обычная скруглённая карточка. */
+val LocalWidgetShape = staticCompositionLocalOf<Shape?> { null }
+
+/** Выделение новых оценок: общий ореол/рамка чипов и обводка карточек предметов. */
 data class NewGradeBorders(
-    val chipEnabled: Boolean = false,
+    val highlightEnabled: Boolean = true,
     val chipWidth: Dp = 2.dp,
     val cardEnabled: Boolean = false,
     val cardWidth: Dp = 2.dp,
+    val highlightColor: Color = Color(0xFFFFB300),
+    val cardColor: Color = Color(0xFFE53935),
 )
 
 val LocalNewGradeBorders = compositionLocalOf { NewGradeBorders() }
+
+/** Тёмная иконка приложения: выбрана вручную в «Оформлении». */
+val LocalAppIconDark = compositionLocalOf { false }
+
+/** Готовая PNG-иконка «Орбита» под выбранную иконку приложения. */
+@Composable
+fun appLogoResource(): Int =
+    if (LocalAppIconDark.current) R.drawable.ic_orbita_dark else R.drawable.ic_orbita_light
 
 fun gradeShape(style: Int): Shape = when (style) {
     0 -> CircleShape
@@ -96,6 +111,7 @@ fun CshoTheme(
     val typography = appTypography(settings.fontStyle)
     val baseDensity = LocalDensity.current
     val scale = uiScaleFactor(settings.uiScale)
+    val selectedGradeShape = ShapeLibrary.shape(settings.gradeShapeId) ?: gradeShape(settings.gradeShape)
 
     CompositionLocalProvider(
         LocalDensity provides Density(baseDensity.density * scale, baseDensity.fontScale),
@@ -105,12 +121,15 @@ fun CshoTheme(
             dim = settings.wallpaperDim,
         ),
         LocalCorner provides cornerDp(settings.cornerStyle),
-        LocalGradeShape provides gradeShape(settings.gradeShape),
+        LocalGradeShape provides selectedGradeShape,
+        LocalAppIconDark provides settings.appIconDark,
         LocalNewGradeBorders provides NewGradeBorders(
-            chipEnabled = settings.newGradeChipBorderEnabled,
+            highlightEnabled = settings.newGradeHighlightEnabled,
             chipWidth = settings.newGradeChipBorderWidthDp.dp,
             cardEnabled = settings.newGradeCardBorderEnabled,
             cardWidth = settings.newGradeCardBorderWidthDp.dp,
+            highlightColor = Color(settings.newGradeHighlightColor),
+            cardColor = Color(settings.newGradeCardBorderColor),
         ),
     ) {
         MaterialTheme(

@@ -297,59 +297,25 @@ fun SubjectDetailScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = Spacing.screen),
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Средний балл",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            if (average > 0) FormatTools.number(average, 2) else "—",
-                                            style = MaterialTheme.typography.displayMedium,
-                                            fontWeight = FontWeight.Black,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                        Text(
-                                            averageHint,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(86.dp)
-                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
-                                                .background(MaterialTheme.colorScheme.primary),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                averageToMark(average).takeIf { it > 0 }?.toString() ?: "—",
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                fontWeight = FontWeight.Black,
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                            )
-                                        }
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            "прогноз",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        "Средний балл",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        if (average > 0) FormatTools.number(average, 2) else "—",
+                                        style = MaterialTheme.typography.displayMedium,
+                                        fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        averageHint,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                ActionPill(
-                                    text = if (subject.goal > 0) {
-                                        "Цель ${subject.goal} · ${goalHint(average, subject.goal)}"
-                                    } else {
-                                        "Задать цель по предмету"
-                                    },
-                                    icon = Icons.Rounded.Settings,
-                                    onClick = { edit = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
                             }
                         }
 
@@ -371,7 +337,7 @@ fun SubjectDetailScreen(
                         } else {
                             // Ключ — индекс: одинаковые SYS_GUID/даты не
                             // должны схлопывать оценки в Compose.
-                            itemsIndexed(grades) { _, grade ->
+                            itemsIndexed(grades, key = { index, grade -> "${grade.id}_$index" }) { _, grade ->
                                 GradeDetailRow(
                                     grade = grade,
                                     modifier = Modifier.padding(horizontal = Spacing.screen),
@@ -419,16 +385,16 @@ private fun GradeDetailRow(
             .clip(shape)
             .background(
                 if (grade.isNew) {
-                    scheme.errorContainer.copy(alpha = 0.25f)
+                    LocalNewGradeBorders.current.highlightColor.copy(alpha = 0.18f)
                 } else {
                     scheme.surfaceContainer
                 },
             )
             .then(
                 if (grade.isNew) {
-                    if (LocalNewGradeBorders.current.chipEnabled) {
+                    if (LocalNewGradeBorders.current.highlightEnabled) {
                         Modifier.border(
-                            BorderStroke(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935)),
+                            BorderStroke(LocalNewGradeBorders.current.chipWidth, LocalNewGradeBorders.current.highlightColor),
                             shape,
                         )
                     } else {

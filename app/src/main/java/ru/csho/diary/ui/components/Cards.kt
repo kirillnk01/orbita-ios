@@ -43,6 +43,7 @@ import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.iconBox
 import ru.csho.diary.ui.theme.pill
+import androidx.compose.material.icons.rounded.ContentCopy
 
 @Composable
 fun GradeBadge(
@@ -169,6 +170,7 @@ fun HomeworkSection(
     muted: Boolean = false,
     bold: Boolean = false,
     maxLines: Int = 3,
+    onCopy: (() -> Unit)? = null,
 ) {
     if (text.isBlank()) return
     val color = if (muted) {
@@ -177,16 +179,30 @@ fun HomeworkSection(
         MaterialTheme.colorScheme.onSurface
     }
     Column(modifier = modifier) {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
-            color = if (muted) {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+                color = if (muted) {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (onCopy != null) {
+                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = "Копировать домашнее задание",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             text,
@@ -320,6 +336,7 @@ fun SubjectCard(
     pinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
     onGradeClick: ((Grade) -> Unit)? = null,
+    tutorialGradeAnchor: String? = null,
 ) {
     val newCount = remember(grades) { grades.count { it.isNew } }
     val displayGrades = remember(grades) { grades }
@@ -330,7 +347,7 @@ fun SubjectCard(
         onClick = onClick,
         container = MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (newCount > 0 && LocalNewGradeBorders.current.cardEnabled) {
-            BorderStroke(LocalNewGradeBorders.current.cardWidth, MaterialTheme.colorScheme.error)
+            BorderStroke(LocalNewGradeBorders.current.cardWidth, LocalNewGradeBorders.current.cardColor)
         } else {
             null
         },
@@ -401,7 +418,7 @@ fun SubjectCard(
                         if (average > 0) FormatTools.number(average, 2) else "—",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (average > 0) averageGradeColor(average) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         if (average > 0) "средний" else "Нет оценок",
@@ -441,18 +458,29 @@ fun SubjectCard(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.m),
                 verticalAlignment = Alignment.Top,
             ) {
-                itemsIndexed(displayGrades) { _, grade ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                itemsIndexed(
+                    displayGrades,
+                    key = { index, grade -> "${grade.id}_$index" },
+                ) { index, grade ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = if (index == 0 && tutorialGradeAnchor != null) {
+                            Modifier.tutorialAnchor(tutorialGradeAnchor)
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         GradeChangeBadge(
                             grade = grade,
                             compact = false,
                             onClick = onGradeClick?.let { click -> { click(grade) } },
                         )
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             grade.date.take(5),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                             maxLines = 1,
                         )
                     }

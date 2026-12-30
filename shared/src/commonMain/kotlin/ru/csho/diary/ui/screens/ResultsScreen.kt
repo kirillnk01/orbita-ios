@@ -108,6 +108,7 @@ fun ResultsScreen(
     navigateBack: () -> Unit,
     studentClass: String = "",
     school: String = "",
+    accentSeed: Int = 0xFFB57BFF.toInt(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -234,30 +235,14 @@ fun ResultsScreen(
                     )
                     2 -> ResultsAttendancePage(attendance = attendance)
                     3 -> ResultsSubjectsPage(best = best, attention = attention)
-                    else -> ResultsTabelPage(
+                    else -> ReportCardGeneratorScreen(
+                        vm = vm,
                         studentName = studentName,
                         studentClass = studentClass,
                         school = school,
-                        periodName = periodName,
-                        stats = stats,
-                        kindLabel = kindLabel,
-                        graphicsLayer = graphicsLayer,
-                        message = message,
-                        onDownload = {
-                            scope.launch {
-                                runCatching {
-                                    val bytes = graphicsLayerPng(graphicsLayer)
-                                    if (bytes == null) {
-                                        message = "Не удалось сохранить табель"
-                                    } else {
-                                        val ok = platformShareFile("tabel-${DateTools.nowMillis()}.png", "image/png", bytes)
-                                        message = if (ok) "Табель готов — откройте меню «Поделиться / Сохранить»" else "Не удалось сохранить табель"
-                                    }
-                                }.onFailure {
-                                    message = "Не удалось сохранить табель: ${it.message ?: "ошибка"}"
-                                }
-                            }
-                        },
+                        accentSeed = accentSeed,
+                        navigateBack = navigateBack,
+                        embedded = true,
                     )
                 }
             }

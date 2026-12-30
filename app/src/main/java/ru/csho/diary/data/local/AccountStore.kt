@@ -114,6 +114,18 @@ class AccountStore(private val db: CshoDatabase) {
         ensureMigrated()
         dao.updateProfileByHash(AccountCrypto.guidHash(guid), name, grade, school)
     }
+
+    suspend fun updateParentName(guid: String, parentName: String?) {
+        ensureMigrated()
+        dao.updateParentNameByHash(AccountCrypto.guidHash(guid), parentName)
+    }
+
+    /** Удаляет все профили (полный сброс данных). */
+    suspend fun clearAll() {
+        ensureMigrated()
+        dao.clearAll()
+        migrated = false
+    }
 }
 
 private fun AccountEntity.toAccount(): Account = Account(
@@ -130,6 +142,7 @@ private fun AccountEntity.toAccount(): Account = Account(
     sessionId = AccountCrypto.decrypt(sessionId),
     active = active,
     addedAt = addedAt,
+    parentName = parentName,
 )
 
 private fun Account.toAccountEntity(): AccountEntity = AccountEntity(
@@ -147,4 +160,5 @@ private fun Account.toAccountEntity(): AccountEntity = AccountEntity(
     sessionId = AccountCrypto.encrypt(sessionId),
     active = active,
     addedAt = addedAt,
+    parentName = parentName,
 )

@@ -1,5 +1,6 @@
 package ru.csho.diary.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -28,8 +29,10 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
@@ -55,12 +58,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.csho.diary.core.DateTools
-import ru.csho.diary.domain.PinnedLessons
 import ru.csho.diary.domain.model.BellTime
 import ru.csho.diary.domain.model.Lesson
 import ru.csho.diary.ui.ScheduleViewModel
@@ -69,12 +73,15 @@ import ru.csho.diary.ui.components.EmptyState
 import ru.csho.diary.ui.components.GradePill
 import ru.csho.diary.ui.components.HomeworkSection
 import ru.csho.diary.ui.components.LessonDetailSheet
-import ru.csho.diary.ui.components.PinnedBadge
 import ru.csho.diary.ui.components.SectionHeader
 import ru.csho.diary.ui.components.SmallPill
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.core.plusDays
 import ru.csho.diary.core.minusDays
+import ru.csho.diary.ui.components.encodeQuery
+import ru.csho.diary.ui.components.tutorialAnchor
+import ru.csho.diary.platform.platformOpenUrl
+import ru.csho.diary.platform.platformToast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,8 +95,6 @@ fun ScheduleScreen(
     val week by vm.week.collectAsStateWithLifecycle()
     val bells by vm.bells.collectAsStateWithLifecycle()
     val nextHomework by vm.nextHomework.collectAsStateWithLifecycle()
-    val pinnedCsv by vm.pinned.collectAsStateWithLifecycle()
-    val pinnedKeys = remember(pinnedCsv) { PinnedLessons.parse(pinnedCsv) }
     val selectedDate = DateTools.parseDate(selected) ?: DateTools.today()
     val monday = selectedDate.minusDays((selectedDate.dayOfWeek.ordinal + 1 - 1).toLong())
     var detail by remember { mutableStateOf<Lesson?>(null) }
@@ -125,13 +130,13 @@ fun ScheduleScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { vm.shiftWeek(-7) }) {
-                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Предыдущая неделя")
+                        IconButton(onClick = { vm.select(selectedDate.minusDays(1)) }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Предыдущий день")
                         }
                     },
                     actions = {
-                        IconButton(onClick = { vm.shiftWeek(7) }) {
-                            Icon(Icons.Rounded.ArrowForward, contentDescription = "Следующая неделя")
+                        IconButton(onClick = { vm.select(selectedDate.plusDays(1)) }) {
+                            Icon(Icons.Rounded.ArrowForward, contentDescription = "Следующий день")
                         }
                         IconButton(onClick = { navigate("search") }) {
                             Icon(Icons.Rounded.Search, contentDescription = "Поиск")
@@ -182,7 +187,8 @@ fun ScheduleScreen(
                             onHorizontalDrag = { _, dragAmount -> total += dragAmount },
                         )
                     }
-                    .padding(horizontal = Spacing.screen),
+                    .padding(horizontal = Spacing.screen)
+                    .tutorialAnchor("schedule_days"),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 (0..6).forEach { offset ->
@@ -287,17 +293,17 @@ fun ScheduleScreen(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    PinnedLessons.orderFirst(lessons, pinnedCsv) { PinnedLessons.keyOf(it) }
-                        .forEach { lesson ->
-                            val key = PinnedLessons.keyOf(lesson)
+                    lessons.forEachIndexed { index, lesson ->
                             LessonTimelineCard(
                                 lesson = lesson,
                                 decoy = decoy,
-                                pinned = pinnedKeys.contains(key),
                                 nextHomework = nextHomework[lesson.id],
                                 onOpen = { detail = lesson },
-                                onLongPress = { vm.togglePin(lesson) },
-                                onTogglePin = { vm.togglePin(lesson) },
+                                modifier = if (index == 0) {
+                                    Modifier.tutorialAnchor("schedule_lesson")
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                 }
@@ -362,7 +368,7 @@ private fun SmallBell(bell: BellTime) {
         ) {
             Text(
                 bell.number.toString(),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -373,7 +379,7 @@ private fun SmallBell(bell: BellTime) {
                 } else {
                     bell.name.ifBlank { bell.start }
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -386,14 +392,18 @@ private fun LessonTimelineCard(
     decoy: Boolean,
     onOpen: () -> Unit,
     nextHomework: String? = null,
-    pinned: Boolean = false,
-    onLongPress: () -> Unit = {},
-    onTogglePin: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
+    var expanded by remember(lesson.id) { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val today = lesson.previousHomework.trim().takeIf { it.isNotEmpty() }
+    // `HOMEWORK` этого урока — задание к следующему уроку. Если портал
+    // его ещё не заполнил, подстрахуемся значением `HOMEWORK_PREVIOUS`
+    // следующего урока того же предмета.
+    val next = lesson.homework.trim().ifEmpty { nextHomework?.trim().orEmpty() }
     AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onOpen,
-        onLongClick = onLongPress,
+        modifier = modifier.fillMaxWidth(),
+        onClick = { expanded = !expanded },
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(
@@ -402,10 +412,18 @@ private fun LessonTimelineCard(
             ) {
                 Text(
                     lesson.number.toString(),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (lesson.timeRange.isNotBlank()) {
+                    Text(
+                        lesson.timeRange,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -442,29 +460,16 @@ private fun LessonTimelineCard(
                     Text(
                         lesson.topic,
                         style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val today = lesson.previousHomework.trim().takeIf { it.isNotEmpty() }
-                // `HOMEWORK` этого урока — это задание к следующему уроку.
-                // Если портал его ещё не заполнил, подстрахуемся значением
-                // `HOMEWORK_PREVIOUS` следующего урока того же предмета.
-                val next = lesson.homework.trim()
-                    .ifEmpty { nextHomework?.trim().orEmpty() }
-                    .ifEmpty { "Пока ничего не задано" }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    today?.let {
-                        HomeworkSection("Домашнее задание на сегодня", it, bold = true)
-                    }
-                    HomeworkSection("Домашнее задание на следующий урок", next)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (pinned) {
-                        PinnedBadge(text = "урок")
-                        Spacer(Modifier.width(6.dp))
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (lesson.isCustom) {
                         SmallPill(
                             "своё",
@@ -473,88 +478,83 @@ private fun LessonTimelineCard(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Rounded.PushPin,
-                            contentDescription = if (pinned) "Открепить" else "Закрепить",
-                            tint = if (pinned) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                     Icon(
-                        Icons.Rounded.ChevronRight,
-                        contentDescription = null,
+                        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (expanded) "Свернуть" else "Раскрыть задание",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(20.dp),
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Полоса закреплённых предметов над списком уроков. Нажатие на пилюлю
- * снимает закрепление: так список можно быстро вернуть к обычному виду.
- */
-@Composable
-private fun PinnedStrip(
-    keys: List<String>,
-    nameOf: (String) -> String,
-    onUnpin: (String) -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Закреплённые",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "${keys.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(keys, key = { it }) { key ->
-                Surface(
-                    onClick = { onUnpin(key) },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.heightIn(min = 40.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                AnimatedVisibility(visible = expanded) {
+                    Column(
+                        modifier = Modifier.padding(top = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            Icons.Rounded.PushPin,
-                            contentDescription = "Открепить",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(14.dp),
+                        today?.let {
+                            HomeworkSection(
+                                "Домашнее задание на сегодня",
+                                it,
+                                bold = true,
+                                maxLines = Int.MAX_VALUE,
+                                onCopy = {
+                                    clipboard.setText(AnnotatedString(it))
+                                    platformToast("Домашнее задание скопировано")
+                                },
+                            )
+                        }
+                        HomeworkSection(
+                            "Домашнее задание на следующий урок",
+                            next.ifEmpty { "Пока ничего не задано" },
+                            muted = next.isBlank(),
+                            maxLines = Int.MAX_VALUE,
+                            onCopy = if (next.isNotBlank()) {
+                                {
+                                    clipboard.setText(AnnotatedString(next))
+                                    platformToast("Домашнее задание скопировано")
+                                }
+                            } else {
+                                null
+                            },
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            nameOf(key),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (lesson.topic.isNotBlank()) {
+                                TextButton(
+                                    onClick = {
+                                        platformOpenUrl(
+                                            "https://www.google.com/search?q=" +
+                                                encodeQuery("${lesson.subject} ${lesson.topic}".trim()),
+                                        )
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Найти тему в Google", maxLines = 1)
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = onOpen) {
+                                Icon(
+                                    Icons.Rounded.EditNote,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Заметка")
+                            }
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
 

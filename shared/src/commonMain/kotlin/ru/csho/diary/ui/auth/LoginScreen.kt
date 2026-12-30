@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import ru.csho.diary.domain.model.Account
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.AppLogo
 import ru.csho.diary.ui.components.Avatar
 import ru.csho.diary.ui.components.SmallPill
 import ru.csho.diary.ui.components.StickerBadge
@@ -154,20 +155,7 @@ fun LoginScreen(vm: AppViewModel) {
     ) {
         Spacer(Modifier.height(Spacing.xl))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(56.dp),
-                )
-            }
+            AppLogo(size = 104.dp)
             Spacer(Modifier.height(Spacing.m))
             Text(
                 "Орбита",

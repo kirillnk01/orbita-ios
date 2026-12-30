@@ -49,7 +49,11 @@ class ScheduleWidget : GlanceAppWidget() {
                         Column {
                             Text(
                                 lesson.second,
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.onSurface,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
                                 maxLines = 1,
                             )
                             Text(
@@ -71,7 +75,7 @@ class ScheduleWidget : GlanceAppWidget() {
             Triple(
                 lesson.timeBegin.ifBlank { "${lesson.number}." },
                 lesson.subject,
-                lesson.homework.takeIf { it.isNotBlank() }?.let { "ДЗ: ${it.take(32)}" }.orEmpty(),
+                lesson.homework.takeIf { it.isNotBlank() }?.let { "Домашнее задание: ${it.take(32)}" }.orEmpty(),
             )
         }
     }
@@ -213,4 +217,227 @@ private fun WidgetLine(text: String, color: ColorProvider) {
         style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium),
         maxLines = 2,
     )
+}
+
+class NextLessonWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val data = loadNextLesson()
+        provideContent {
+            WidgetFrame(title = "Следующий урок", subtitle = data.third) {
+                if (data.first.isBlank()) {
+                    WidgetLine("Уроков больше нет", GlanceTheme.colors.onSurfaceVariant)
+                } else {
+                    WidgetLine(data.first, GlanceTheme.colors.primary)
+                    if (data.second.isNotBlank()) {
+                        Text(
+                            data.second,
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadNextLesson(): Triple<String, String, String> {
+        val empty = Triple("", "", "")
+        val graph = CshoApp.graph ?: return empty
+        val account = graph.auth.currentBlocking() ?: return empty
+        val cal = java.util.Calendar.getInstance()
+        val now = String.format(
+            java.util.Locale.US,
+            "%02d:%02d",
+            cal.get(java.util.Calendar.HOUR_OF_DAY),
+            cal.get(java.util.Calendar.MINUTE),
+        )
+        val today = DateTools.today()
+        val todayLessons = graph.db.lessonDao().day(account.guid, DateTools.todayString())
+        val nextToday = todayLessons.firstOrNull { it.timeBegin.isBlank() || it.timeBegin >= now }
+        if (nextToday != null) {
+            return Triple(
+                "${nextToday.number}. ${nextToday.subject}",
+                lessonDetails(nextToday),
+                "сегодня",
+            )
+        }
+        for (offset in 1..7) {
+            val date = today.plusDays(offset.toLong())
+            val first = graph.db.lessonDao().day(account.guid, DateTools.format(date)).firstOrNull()
+                ?: continue
+            return Triple(
+                "${first.number}. ${first.subject}",
+                lessonDetails(first),
+                if (offset == 1) "завтра" else DateTools.format(date),
+            )
+        }
+        return empty
+    }
+
+    private fun lessonDetails(lesson: ru.csho.diary.data.local.LessonEntity): String =
+        listOfNotNull(
+            lesson.timeBegin.takeIf { it.isNotBlank() }?.let { begin ->
+                if (lesson.timeEnd.isNotBlank()) "$begin–${lesson.timeEnd}" else begin
+            },
+            lesson.cabinet.takeIf { it.isNotBlank() }?.let { "каб. $it" },
+            lesson.teacher.takeIf { it.isNotBlank() },
+        ).joinToString(" • ")
+}
+
+class NextLessonWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NextLessonWidget()
+}
+
+class HomeworkWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val rows = loadHomework()
+        provideContent {
+            WidgetFrame(title = "Домашнее задание", subtitle = "на сегодня") {
+                if (rows.isEmpty()) {
+                    WidgetLine("Домашка не задана", GlanceTheme.colors.onSurfaceVariant)
+                } else {
+                    rows.forEach { (subject, text) ->
+                        Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(
+                                subject,
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                maxLines = 1,
+                            )
+                            Text(
+                                text,
+                                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadHomework(): List<Pair<String, String>> {
+        val graph = CshoApp.graph ?: return emptyList()
+        val account = graph.auth.currentBlocking() ?: return emptyList()
+        val lessons = graph.db.lessonDao().day(account.guid, DateTools.todayString())
+        val states = runCatching {
+            graph.db.homeworkStateDao().observeAll(account.guid).first()
+        }.getOrDefault(emptyList())
+        val stateMap = states.associateBy { it.lessonId }
+        return lessons
+            .filter { it.homework.isNotBlank() }
+            .take(4)
+            .map { lesson ->
+                val done = (stateMap[lesson.id]?.status ?: 0) == HomeworkStatus.DONE.code
+                lesson.subject to ((if (done) "✓ " else "") + lesson.homework.take(80))
+            }
+    }
+}
+
+class HomeworkWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = HomeworkWidget()
+}
+
+class SubjectAveragesWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val rows = loadAverages()
+        provideContent {
+            WidgetFrame(title = "Оценки по предметам", subtitle = "средний балл") {
+                if (rows.isEmpty()) {
+                    WidgetLine("Оценок пока нет", GlanceTheme.colors.onSurfaceVariant)
+                } else {
+                    rows.forEach { (name, average) ->
+                        Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(
+                                name,
+                                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight(),
+                            )
+                            Text(
+                                FormatTools.number(average, 2),
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadAverages(): List<Pair<String, Double>> {
+        val graph = CshoApp.graph ?: return emptyList()
+        val account = graph.auth.currentBlocking() ?: return emptyList()
+        val grades = graph.db.gradeDao().all(account.guid).filter { !it.isDeleted }
+        if (grades.isEmpty()) return emptyList()
+        return grades.groupBy { it.subjectGuid }
+            .map { (_, list) ->
+                val weight = list.sumOf { if (it.weight > 0.0) it.weight else 1.0 }
+                val sum = list.sumOf { it.value * (if (it.weight > 0.0) it.weight else 1.0) }
+                val average = if (weight > 0.0) sum / weight else 0.0
+                list.first().subject to average
+            }
+            .sortedByDescending { it.second }
+            .take(5)
+    }
+}
+
+class SubjectAveragesWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = SubjectAveragesWidget()
+}
+
+class BellsWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val bells = loadBells()
+        provideContent {
+            WidgetFrame(title = "Звонки", subtitle = "расписание звонков") {
+                if (bells.isEmpty()) {
+                    WidgetLine("Звонков пока нет", GlanceTheme.colors.onSurfaceVariant)
+                } else {
+                    bells.forEach { bell ->
+                        Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(
+                                "${bell.first}.",
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.primary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                modifier = GlanceModifier.padding(end = 8.dp),
+                            )
+                            Text(
+                                bell.second,
+                                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadBells(): List<Pair<Int, String>> {
+        val graph = CshoApp.graph ?: return emptyList()
+        val account = graph.auth.currentBlocking() ?: return emptyList()
+        return graph.db.bellDao().all(account.guid).map { bell ->
+            val time = if (bell.start.isNotBlank() && bell.end.isNotBlank()) {
+                "${bell.start}–${bell.end}"
+            } else {
+                bell.start.ifBlank { bell.name }
+            }
+            bell.number to time
+        }
+    }
+}
+
+class BellsWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = BellsWidget()
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Groups
@@ -54,11 +56,13 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,7 +127,9 @@ import ru.csho.diary.domain.model.Role
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.MoreViewModel
 import ru.csho.diary.ui.components.AppCard
+import ru.csho.diary.ui.components.AppLogo
 import ru.csho.diary.ui.components.GradePill
+import ru.csho.diary.ui.components.NewGradeColorPicker
 import ru.csho.diary.ui.components.Avatar
 import ru.csho.diary.ui.components.KeyValueRow
 import ru.csho.diary.ui.components.SectionHeader
@@ -157,6 +163,7 @@ fun MoreScreen(
     val account by vm.activeAccount.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val counts by more.counts.collectAsStateWithLifecycle()
+    var periodSystemDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { more.loadCounts() }
 
@@ -290,8 +297,16 @@ fun MoreScreen(
                 SettingsRow(
                     icon = Icons.Rounded.Palette,
                     title = "Оформление",
-                    subtitle = "Material You, тема, шрифт, обои",
+                    subtitle = "Тема, цвет, шрифт, обои",
                     onClick = { navigate("appearance") },
+                    grouped = true,
+                )
+                SettingDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.CalendarMonth,
+                    title = "Учебные периоды",
+                    subtitle = ru.csho.diary.domain.model.PeriodSystem.title(settings.periodSystem),
+                    onClick = { periodSystemDialog = true },
                     grouped = true,
                 )
                 SettingDivider()
@@ -420,6 +435,35 @@ fun MoreScreen(
             )
             // Нижняя плавающая панель не должна закрывать последнюю карточку.
             Spacer(Modifier.height(120.dp))
+        }
+        if (periodSystemDialog) {
+            AlertDialog(
+                onDismissRequest = { periodSystemDialog = false },
+                title = { Text("Учебные периоды") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        Text(
+                            "Выберите, как в вашей школе считают учебные периоды.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        ChoiceChips(
+                            options = listOf(
+                                0 to "Четверти и полугодия",
+                                1 to "Триместры",
+                            ),
+                            selected = settings.periodSystem,
+                            horizontalPadding = 0.dp,
+                            onSelect = { value ->
+                                vm.update { it.setPeriodSystem(value) }
+                            },
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { periodSystemDialog = false }) { Text("Готово") }
+                },
+            )
         }
     }
 }
@@ -789,13 +833,14 @@ fun SettingsScreen(
     updater: AppUpdater,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    var periodSystemDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Настройки", navigateBack)
         SettingsHeader("Всё под контролем", "Настройте внешний вид, приватность и напоминания.")
@@ -819,12 +864,22 @@ fun SettingsScreen(
                 )
             }
         }
+        SettingsRow(
+            Icons.Rounded.CalendarMonth,
+            "Учебные периоды",
+            ru.csho.diary.domain.model.PeriodSystem.title(settings.periodSystem),
+        ) { periodSystemDialog = true }
         SettingsRow(Icons.Rounded.Palette, "Оформление", "Тема, цвет, шрифт, обои") { navigate("appearance") }
         SettingsRow(
             Icons.Rounded.Insights,
             "Итоги четверти, года, триместра",
             "Сводка, посещаемость и табель",
         ) { navigate("tabel") }
+        SettingsRow(
+            Icons.Rounded.WorkspacePremium,
+            "Генератор табеля",
+            "Картинка для сторис, постов и мессенджеров",
+        ) { navigate("report_generator") }
         SettingsRow(Icons.Rounded.Widgets, "Главный экран", "Виджеты, порядок и видимость") {
             navigate("dashboard_settings")
         }
@@ -900,21 +955,50 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (periodSystemDialog) {
+            AlertDialog(
+                onDismissRequest = { periodSystemDialog = false },
+                title = { Text("Учебные периоды") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        Text(
+                            "Выберите, как в вашей школе считают учебные периоды.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        ChoiceChips(
+                            options = listOf(
+                                0 to "Четверти и полугодия",
+                                1 to "Триместры",
+                            ),
+                            selected = settings.periodSystem,
+                            horizontalPadding = 0.dp,
+                            onSelect = { value ->
+                                vm.update { it.setPeriodSystem(value) }
+                            },
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { periodSystemDialog = false }) { Text("Готово") }
+                },
+            )
+        }
         Spacer(Modifier.height(28.dp))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
+fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (String) -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Оформление", navigateBack)
         SettingsHeader("Material You", "Цвета подстраиваются под обои и системную тему.")
@@ -965,6 +1049,35 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
                 )
             }
         }
+
+        SectionHeader(title = "Иконка приложения")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            AppIconOption(
+                title = "Светлая",
+                dark = false,
+                selected = !settings.appIconDark,
+                modifier = Modifier.weight(1f),
+                onClick = { vm.update { it.setAppIconDark(false) } },
+            )
+            AppIconOption(
+                title = "Тёмная",
+                dark = true,
+                selected = settings.appIconDark,
+                modifier = Modifier.weight(1f),
+                onClick = { vm.update { it.setAppIconDark(true) } },
+            )
+        }
+        Text(
+            "Иконка меняется только по этому выбору, тема на неё не влияет.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
 
         SectionHeader(title = "Акцентный цвет")
         Column(
@@ -1024,147 +1137,13 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             onSelect = { value -> vm.update { it.setCorners(value) } },
         )
 
-        SectionHeader(title = "Форма оценок")
-        ChoiceChips(
-            options = listOf(0 to "Круглые", 1 to "Скруглённые", 2 to "Печеньки"),
-            selected = settings.gradeShape,
-            onSelect = { value -> vm.update { it.setGradeShape(value) } },
+        SectionHeader(title = "Оценки")
+        SettingsRow(
+            icon = Icons.Rounded.Style,
+            title = "Настройки оценок",
+            subtitle = "Форма, сортировка, выделение новых",
+            onClick = { navigate("grade_settings") },
         )
-
-        SectionHeader(title = "Сортировка предметов")
-        ChoiceChips(
-            options = listOf(1 to "По названию", 0 to "Новые оценки"),
-            selected = settings.subjectSort,
-            onSelect = { value -> vm.update { it.setSubjectSort(value) } },
-        )
-        Text(
-            "Закреплённые предметы всегда остаются в начале списка.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.screen),
-        )
-
-        SectionHeader(title = "Прочтение новых оценок")
-        AppCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen),
-            container = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Text(
-                "Как отмечать новые оценки",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (settings.autoMarkGradesRead) {
-                    "Автоматически — новые оценки прочитаются сами при открытии экрана «Оценки»."
-                } else {
-                    "По кнопке — новые оценки остаются выделенными до нажатия «Прочитать»."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.s))
-            ChoiceChips(
-                options = listOf(0 to "По кнопке", 1 to "Автоматически"),
-                selected = if (settings.autoMarkGradesRead) 1 else 0,
-                onSelect = { value -> vm.update { it.setAutoMarkGradesRead(value == 1) } },
-            )
-        }
-
-        SectionHeader(title = "Выделение новых оценок")
-        AppCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen),
-            container = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Text(
-                "Обводка новых оценок",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            ToggleRow(
-                "Обводка новых оценок",
-                "Выделять чипы новых оценок цветной рамкой",
-                settings.newGradeChipBorderEnabled,
-                { value -> vm.update { it.setNewGradeChipBorderEnabled(value) } },
-                Icons.Rounded.Palette,
-                inCard = true,
-            )
-            if (settings.newGradeChipBorderEnabled) {
-                Text(
-                    "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Slider(
-                    value = settings.newGradeChipBorderWidthDp,
-                    onValueChange = { raw ->
-                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
-                        vm.update { it.setNewGradeChipBorderWidth(snapped) }
-                    },
-                    valueRange = 1f..4f,
-                    steps = 5,
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Text(
-                "Обводка карточек предметов",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            ToggleRow(
-                "Обводка карточек предметов",
-                "Выделять карточки предметов с новыми оценками",
-                settings.newGradeCardBorderEnabled,
-                { value -> vm.update { it.setNewGradeCardBorderEnabled(value) } },
-                Icons.Rounded.Palette,
-                inCard = true,
-            )
-            if (settings.newGradeCardBorderEnabled) {
-                Text(
-                    "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Slider(
-                    value = settings.newGradeCardBorderWidthDp,
-                    onValueChange = { raw ->
-                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
-                        vm.update { it.setNewGradeCardBorderWidth(snapped) }
-                    },
-                    valueRange = 1f..4f,
-                    steps = 5,
-                )
-            }
-            Spacer(Modifier.height(Spacing.m))
-            Text(
-                "Предпросмотр",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.s))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            ) {
-                GradePill(value = 5, isNew = true, compact = true)
-                AppCard(
-                    modifier = Modifier.weight(1f),
-                    container = MaterialTheme.colorScheme.surfaceContainer,
-                    border = if (settings.newGradeCardBorderEnabled) {
-                        BorderStroke(
-                            settings.newGradeCardBorderWidthDp.dp,
-                            MaterialTheme.colorScheme.error,
-                        )
-                    } else {
-                        null
-                    },
-                ) {
-                    Text("Предмет", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-        }
 
         SectionHeader(title = "Средние по периодам")
         ToggleRow(
@@ -1240,7 +1219,235 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit) {
             selected = settings.navStyle,
             onSelect = { value -> vm.update { it.setNavStyle(value) } },
         )
+
+        SectionHeader(title = "Обучение")
+        ToggleRow(
+            "Интерактивные подсказки",
+            "Показывать подсказки при первом открытии экранов",
+            !settings.tutorialDisabled,
+            { value -> vm.update { it.setTutorialDisabled(!value) } },
+            Icons.Rounded.Refresh,
+        )
+        PillButton(
+            onClick = { vm.update { it.resetTutorials() } },
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        ) {
+            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Сбросить и пройти обучение заново")
+        }
         Spacer(Modifier.height(Spacing.xxl))
+    }
+}
+
+@Composable
+fun GradeSettingsScreen(
+    vm: AppViewModel,
+    navigateBack: () -> Unit,
+) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        ScreenTopBar("Настройки оценок", navigateBack)
+        SettingsHeader("Оценки", "Форма, сортировка и выделение новых оценок.")
+
+        SectionHeader(title = "Форма оценок")
+        ChoiceChips(
+            options = listOf(0 to "Круглые", 1 to "Скруглённые", 2 to "Печеньки"),
+            selected = settings.gradeShape,
+            onSelect = { value -> vm.update { it.setGradeShape(value) } },
+        )
+
+        SectionHeader(title = "Сортировка предметов")
+        ChoiceChips(
+            options = listOf(1 to "По названию", 0 to "Новые оценки"),
+            selected = settings.subjectSort,
+            onSelect = { value -> vm.update { it.setSubjectSort(value) } },
+        )
+        Text(
+            "Закреплённые предметы всегда остаются в начале списка.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
+
+        SectionHeader(title = "Прочтение новых оценок")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            container = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Text(
+                "Как отмечать новые оценки",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (settings.autoMarkGradesRead) {
+                    "Автоматически — новые оценки прочитаются сами при открытии экрана «Оценки»."
+                } else {
+                    "По кнопке — новые оценки остаются выделенными до нажатия «Прочитать»."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.s))
+            ChoiceChips(
+                options = listOf(0 to "По кнопке", 1 to "Автоматически"),
+                selected = if (settings.autoMarkGradesRead) 1 else 0,
+                onSelect = { value -> vm.update { it.setAutoMarkGradesRead(value == 1) } },
+            )
+        }
+
+        SectionHeader(title = "Выделение новых оценок")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+            container = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            ToggleRow(
+                "Выделять новые оценки",
+                "Цветной ореол и рамка вокруг новых оценок",
+                settings.newGradeHighlightEnabled,
+                { value -> vm.update { it.setNewGradeHighlightEnabled(value) } },
+                Icons.Rounded.Palette,
+                inCard = true,
+            )
+            if (settings.newGradeHighlightEnabled) {
+                Text(
+                    "Цвет выделения",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                NewGradeColorPicker(
+                    selected = settings.newGradeHighlightColor,
+                    onSelect = { color -> vm.update { it.setNewGradeHighlightColor(color) } },
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    "Толщина рамки: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = settings.newGradeChipBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { it.setNewGradeChipBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            ToggleRow(
+                "Обводка карточек предметов",
+                "Выделять карточки предметов с новыми оценками",
+                settings.newGradeCardBorderEnabled,
+                { value -> vm.update { it.setNewGradeCardBorderEnabled(value) } },
+                Icons.Rounded.Palette,
+                inCard = true,
+            )
+            if (settings.newGradeCardBorderEnabled) {
+                Text(
+                    "Цвет обводки",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                NewGradeColorPicker(
+                    selected = settings.newGradeCardBorderColor,
+                    onSelect = { color -> vm.update { it.setNewGradeCardBorderColor(color) } },
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(
+                    value = settings.newGradeCardBorderWidthDp,
+                    onValueChange = { raw ->
+                        val snapped = ((raw * 2f).roundToInt() / 2f).coerceIn(1f, 4f)
+                        vm.update { it.setNewGradeCardBorderWidth(snapped) }
+                    },
+                    valueRange = 1f..4f,
+                    steps = 5,
+                )
+            }
+            Spacer(Modifier.height(Spacing.m))
+            Text(
+                "Предпросмотр",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.s))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                GradePill(value = 5, isNew = true, compact = true)
+                AppCard(
+                    modifier = Modifier.weight(1f),
+                    container = MaterialTheme.colorScheme.surfaceContainer,
+                    border = if (settings.newGradeCardBorderEnabled) {
+                        BorderStroke(
+                            settings.newGradeCardBorderWidthDp.dp,
+                            Color(settings.newGradeCardBorderColor),
+                        )
+                    } else {
+                        null
+                    },
+                ) {
+                    Text("Предмет", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(Spacing.xxl))
+    }
+}
+
+/** Вариант иконки приложения: светлая или тёмная (как в Telegram). */
+@Composable
+private fun AppIconOption(
+    title: String,
+    dark: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .border(
+                    if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape,
+                )
+                .padding(6.dp),
+        ) {
+            AppLogo(size = 68.dp, darkOverride = dark)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -1316,11 +1523,12 @@ private fun ChoiceChips(
     options: List<Pair<Int, String>>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    horizontalPadding: androidx.compose.ui.unit.Dp = Spacing.screen,
 ) {
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.screen),
+            .padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -1358,9 +1566,9 @@ fun SecurityScreen(vm: AppViewModel, navigateBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Приватность", navigateBack)
         SettingsHeader("Защита дневника", "PIN хранится только как PBKDF2-хэш и не покидает устройство.")
@@ -1937,16 +2145,19 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
     val account by vm.activeAccount.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmWipe by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var parentDialog by remember { mutableStateOf(false) }
+    var parentInput by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { more.loadCounts() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Данные и кэш", navigateBack)
         SettingsHeader("Локальное хранилище", "Данные от ${DateTools.humanDateTime(sync.lastSyncAt)}")
@@ -2013,6 +2224,41 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
             }
         }
 
+        SectionHeader(title = "Полный сброс")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            container = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+        ) {
+            Text(
+                "Удалить всё",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Будут удалены все аккаунты, токены, оценки, расписание, заметки, обои, " +
+                    "настройки и кэш. Приложение вернётся к экрану приветствия.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f),
+            )
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.Button(
+                onClick = { confirmWipe = true },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Удалить всё")
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
         TextButton(
             onClick = { vm.refresh() },
@@ -2025,6 +2271,41 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
 
         if (account != null) {
             SectionHeader(title = "Аккаунт")
+            AppCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    "Имя родителя",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    account?.parentName?.takeIf { it.isNotBlank() }?.let { "Сейчас: $it" }
+                        ?: "Не указано — приветствие будет без имени",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Приветствие родителя на главной: «Добрый вечер, Елена». " +
+                        "Имя ребёнка вместо имени родителя не подставляется.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                PillButton(onClick = {
+                    parentInput = account?.parentName.orEmpty()
+                    parentDialog = true
+                }) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Изменить имя родителя")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             AppCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2063,6 +2344,27 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
         Spacer(Modifier.height(28.dp))
     }
 
+    if (confirmWipe) {
+        AlertDialog(
+            onDismissRequest = { confirmWipe = false },
+            icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
+            title = { Text("Удалить всё?") },
+            text = {
+                Text(
+                    "Будут безвозвратно удалены все аккаунты, токены, оценки, расписание, " +
+                        "заметки, обои, настройки и кэш. Продолжить?",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmWipe = false
+                    vm.wipeAllData()
+                }) { Text("Удалить всё") }
+            },
+            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Отмена") } },
+        )
+    }
+
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -2098,6 +2400,32 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
         )
     }
+
+    if (parentDialog) {
+        account?.let { acc ->
+            AlertDialog(
+                onDismissRequest = { parentDialog = false },
+                title = { Text("Имя родителя") },
+                text = {
+                    OutlinedTextField(
+                        value = parentInput,
+                        onValueChange = { parentInput = it },
+                        label = { Text("Имя родителя") },
+                        singleLine = true,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        parentDialog = false
+                        vm.setParentName(acc.guid, parentInput)
+                    }) { Text("Сохранить") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { parentDialog = false }) { Text("Отмена") }
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -2131,9 +2459,9 @@ fun HolidayScreen(vm: AppViewModel, navigateBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Каникулы", navigateBack)
         SettingsHeader(
@@ -2300,9 +2628,9 @@ fun DashboardSettingsScreen(vm: AppViewModel, navigateBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Главный экран", navigateBack)
         SettingsHeader("Виджеты", "Включите нужные карточки — главная перестроится сразу.")

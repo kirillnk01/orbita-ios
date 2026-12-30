@@ -23,11 +23,17 @@ data class Account(
     val schoolId: String = "",
     val role: Role = Role.STUDENT,
     val sex: String = "",
+    /** Имя родителя из профиля ЕСИА/ЦШО или введённое вручную. */
+    val parentName: String? = null,
     val sid: String = "",
     val sessionId: String = "",
     val active: Boolean = false,
     val addedAt: Long = 0L,
 ) {
+    /** Родительский профиль: приветствие обращается к родителю, а не к ребёнку. */
+    val isParent: Boolean
+        get() = !parentName.isNullOrBlank()
+
     val initials: String
         get() = name.split(" ").filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.first().uppercase() }
@@ -209,6 +215,8 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     val amoled: Boolean = false,
     val themeMode: Int = 0,
+    /** Иконка приложения: false — светлая (по умолчанию), true — тёмная. */
+    val appIconDark: Boolean = false,
     val accentSeed: Int = 0xFFB57BFF.toInt(),
     val fontStyle: Int = 0,
     val cornerStyle: Int = 0,
@@ -217,7 +225,9 @@ data class AppSettings(
     val gradeShape: Int = 2,
     /** Сортировка предметов: 0 — по новым оценкам, 1 — по названию. */
     val subjectSort: Int = 1,
-    /** Обводка чипов новых оценок (isNew). */
+    /** Единое выделение новых оценок: цветной ореол и рамка чипов. */
+    val newGradeHighlightEnabled: Boolean = true,
+    /** Обводка чипов новых оценок (isNew) — устаревшая настройка. */
     val newGradeChipBorderEnabled: Boolean = false,
     /** Толщина обводки чипов новых оценок в dp (1..4). */
     val newGradeChipBorderWidthDp: Float = 2f,
@@ -225,12 +235,20 @@ data class AppSettings(
     val newGradeCardBorderEnabled: Boolean = false,
     /** Толщина обводки карточек предметов в dp (1..4). */
     val newGradeCardBorderWidthDp: Float = 2f,
+    /** Цвет подсветки (ореола) новых оценок, ARGB. */
+    val newGradeHighlightColor: Int = 0xFFFFB300.toInt(),
+    /** Цвет обводки чипов новых оценок, ARGB. */
+    val newGradeChipBorderColor: Int = 0xFFE53935.toInt(),
+    /** Цвет обводки карточек предметов с новыми оценками, ARGB. */
+    val newGradeCardBorderColor: Int = 0xFFE53935.toInt(),
     /** Масштаб интерфейса: 0 — мелкий, 1 — обычный, 2 — крупный. */
     val uiScale: Int = 1,
     /** Выбранный тип периода на экране «Оценки»: четверти/полугодия/год. */
     val periodKind: Int = PeriodKind.QUARTER,
     /** sysGuid выбранного периода; пусто — подставить текущий по дате. */
     val periodSysGuid: String = "",
+    /** Система учебных периодов: 0 — четверти и полугодия, 1 — триместры. */
+    val periodSystem: Int = PeriodSystem.QUARTER,
     val wallpaperUri: String = "",
     val wallpaperBlur: Int = 12,
     val wallpaperDim: Int = 20,
@@ -291,6 +309,14 @@ data class AppSettings(
     val gradeNotifyMinute: Int = 0,
     /** Диалог о фоновой работе (оптимизации батареи) уже показан. */
     val batteryPromptShown: Boolean = false,
+    /** Обучение на экране «Главная» пройдено. */
+    val tutorialHomeCompleted: Boolean = false,
+    /** Обучение на экране «Дневник» пройдено. */
+    val tutorialScheduleCompleted: Boolean = false,
+    /** Обучение на экране «Оценки» пройдено. */
+    val tutorialGradesCompleted: Boolean = false,
+    /** Пользователь выключил интерактивные подсказки. */
+    val tutorialDisabled: Boolean = false,
 ) {
     val hasPin: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
     val hasDecoyPin: Boolean get() = decoyPinHash.isNotBlank() && decoyPinSalt.isNotBlank()

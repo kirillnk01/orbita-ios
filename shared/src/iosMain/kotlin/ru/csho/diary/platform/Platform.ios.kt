@@ -7,7 +7,9 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import platform.Foundation.*
-import ru.orbita.shared.platform.BiometricService
+import platform.UIKit.UIApplication
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import ru.orbita.shared.platform.FileService
 import ru.orbita.shared.platform.NotificationsService
 import ru.orbita.shared.platform.PhotoPickerService
@@ -33,6 +35,19 @@ private fun NSData.toByteArray(): ByteArray {
 }
 
 actual fun platformOpenUrl(url: String) = openExternalUrl(url)
+actual fun platformToast(message: String) = Unit
+
+actual fun platformSetAppIcon(dark: Boolean) {
+    dispatch_async(dispatch_get_main_queue()) {
+        runCatching {
+            val app = UIApplication.sharedApplication
+            val target = if (dark) "AppIconDark" else null
+            if (app.alternateIconName != target) {
+                app.setAlternateIconName(target, completionHandler = { _ -> })
+            }
+        }
+    }
+}
 
 actual fun platformShareFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean =
     FileService().shareFile(fileName, mimeType, bytes)
@@ -89,5 +104,5 @@ actual fun platformNotifyGrades(id: Int, title: String, text: String): Boolean {
 actual fun platformEncodePng(width: Int, height: Int, pixels: IntArray): ByteArray? =
     ru.csho.diary.core.PngCodec.encode(width, height, pixels)
 
-actual fun platformAppVersionName(): String = "36.15.02"
+actual fun platformAppVersionName(): String = "40.09.05"
 actual val platformIsDebug: Boolean = true

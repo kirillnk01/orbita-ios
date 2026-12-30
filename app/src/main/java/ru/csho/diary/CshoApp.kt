@@ -11,6 +11,11 @@ import ru.csho.diary.core.Notifications
 import ru.csho.diary.data.demo.DemoManager
 import ru.csho.diary.data.local.AccountStore
 import ru.csho.diary.data.local.CshoDatabase
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import ru.csho.diary.data.remote.DebugLogManager
 import ru.csho.diary.data.remote.NetworkFactory
 import ru.csho.diary.data.repo.AnnouncementsRepository
 import ru.csho.diary.data.repo.AuthRepository
@@ -73,6 +78,7 @@ object AppGraph {
         announcements = AnnouncementsRepository()
 
         Notifications.createChannels(appContext)
+        DebugLogManager.cleanupOldLogs(appContext)
 
         runBlocking(Dispatchers.IO) {
             // bootstrap() первым чтением запускает прозрачную миграцию
@@ -101,11 +107,23 @@ object AppGraph {
     fun isInitialized(): Boolean = initialized
 }
 
-class CshoApp : Application() {
+class CshoApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         AppGraph.init(this)
     }
+
+    /** Coil: дисковый кэш картинок ограничен 30 МБ. */
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).build() }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(cacheDir.resolve("image_cache"))
+                .maxSizeBytes(30L * 1024L * 1024L)
+                .build()
+        }
+        .crossfade(true)
+        .build()
 
     companion object {
         val graph: AppGraph? get() = AppGraph.takeIf { it.isInitialized() }

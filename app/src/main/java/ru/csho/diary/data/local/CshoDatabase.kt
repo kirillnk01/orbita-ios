@@ -25,7 +25,7 @@ import ru.csho.diary.core.AppConfig
         SyncMetaEntity::class,
         ArchiveEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class CshoDatabase : RoomDatabase() {
@@ -167,9 +167,19 @@ abstract class CshoDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 4 -> 5: у аккаунтов появляется `parentName` — имя родителя
+         * для приветствия на главном экране.
+         */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `accounts` ADD COLUMN `parentName` TEXT")
+            }
+        }
+
         fun build(context: Context): CshoDatabase =
             Room.databaseBuilder(context, CshoDatabase::class.java, AppConfig.DB_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

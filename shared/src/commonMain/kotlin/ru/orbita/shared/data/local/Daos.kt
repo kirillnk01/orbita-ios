@@ -48,6 +48,12 @@ interface AccountDao {
 
     @Query("UPDATE accounts SET name = :name, grade = :grade, school = :school WHERE guidHash = :guidHash")
     suspend fun updateProfileByHash(guidHash: String, name: String, grade: String, school: String)
+
+    @Query("UPDATE accounts SET parentName = :parentName WHERE guidHash = :guidHash")
+    suspend fun updateParentNameByHash(guidHash: String, parentName: String?)
+
+    @Query("DELETE FROM accounts")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -93,6 +99,8 @@ interface LessonDao {
 
     @Query("UPDATE lessons SET changed = :changed WHERE id = :id")
     suspend fun setChanged(id: String, changed: Boolean)
+    @Query("DELETE FROM lessons")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -130,6 +138,8 @@ interface GradeDao {
 
     @Query("DELETE FROM grades WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM grades")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -155,6 +165,8 @@ interface SubjectDao {
 
     @Query("DELETE FROM subjects WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM subjects")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -173,6 +185,8 @@ interface PeriodDao {
 
     @Query("DELETE FROM periods WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM periods")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -188,6 +202,8 @@ interface PeriodTotalDao {
 
     @Query("DELETE FROM period_totals WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM period_totals")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -203,6 +219,8 @@ interface HomeworkStateDao {
 
     @Query("DELETE FROM homework_states WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM homework_states")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -224,6 +242,8 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM notes")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -242,6 +262,8 @@ interface TeacherNoteDao {
 
     @Query("DELETE FROM teacher_notes WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM teacher_notes")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -260,6 +282,8 @@ interface SubjectConfigDao {
 
     @Query("DELETE FROM subject_configs WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM subject_configs")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -272,6 +296,8 @@ interface GradeHistoryDao {
 
     @Query("DELETE FROM grade_history WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM grade_history")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -287,6 +313,8 @@ interface BellDao {
 
     @Query("DELETE FROM bells WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM bells")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -302,6 +330,8 @@ interface SyncMetaDao {
 
     @Query("DELETE FROM sync_meta WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM sync_meta")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -320,4 +350,6 @@ interface ArchiveDao {
 
     @Query("DELETE FROM archive WHERE accountId = :accountId")
     suspend fun deleteAccount(accountId: String)
+    @Query("DELETE FROM archive")
+    suspend fun clearAll()
 }

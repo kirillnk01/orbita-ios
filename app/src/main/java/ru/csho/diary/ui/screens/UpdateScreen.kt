@@ -42,6 +42,7 @@ import ru.csho.diary.data.repo.UpdateState
 import ru.csho.diary.ui.components.ActionPill
 import ru.csho.diary.ui.components.AppCard
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.theme.appLogoResource
 
 /** Экран проверки обновлений (открывается по chso://update и из настроек). */
 @Composable
@@ -72,7 +73,7 @@ fun UpdateScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
-                        painter = painterResource(R.drawable.ic_app_logo),
+                        painter = painterResource(appLogoResource()),
                         contentDescription = "Иконка приложения Орбита",
                         modifier = Modifier
                             .size(48.dp)

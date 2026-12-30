@@ -20,6 +20,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -82,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -91,16 +94,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import ru.csho.diary.R
+import ru.csho.diary.domain.model.PeriodSystem
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.auth.EsiaActivity
 import ru.csho.diary.ui.components.AppCard
 import ru.csho.diary.ui.components.GradePill
+import ru.csho.diary.ui.components.NewGradeColorPicker
 import ru.csho.diary.ui.components.PillButton
 import ru.csho.diary.ui.components.bounceClick
 import ru.csho.diary.ui.theme.Spacing
+import ru.csho.diary.ui.theme.appLogoResource
 import ru.csho.diary.widget.GradesWidgetReceiver
 
-private const val STEP_COUNT = 6
+private const val STEP_COUNT = 7
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -243,11 +249,15 @@ fun OnboardingScreen(
                         },
                         scope = scope,
                     )
-                    2 -> AppearanceStep(
+                    2 -> PeriodSystemStep(
                         settings = settings,
                         onUpdate = { block -> vm.update(block) },
                     )
-                    3 -> NotificationsStep(
+                    3 -> AppearanceStep(
+                        settings = settings,
+                        onUpdate = { block -> vm.update(block) },
+                    )
+                    4 -> NotificationsStep(
                         settings = settings,
                         onUpdate = { block -> vm.update(block) },
                         onPinWidget = {
@@ -280,7 +290,7 @@ fun OnboardingScreen(
                             }
                         },
                     )
-                    4 -> SecurityStep(
+                    5 -> SecurityStep(
                         pin = pin,
                         onPin = { pin = it },
                         confirmPin = confirmPin,
@@ -311,7 +321,7 @@ fun OnboardingScreen(
                     onClick = { go(2) },
                 )
             }
-            2, 3 -> {
+            2, 3, 4 -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -326,10 +336,10 @@ fun OnboardingScreen(
                     )
                 }
             }
-            4 -> {
+            5 -> {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     TextButton(
-                        onClick = { go(5) },
+                        onClick = { go(6) },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Пропустить этот шаг") }
                     Row(
@@ -343,7 +353,7 @@ fun OnboardingScreen(
                             text = "Сохранить и далее",
                             onClick = {
                                 if (pin.isBlank() && panicPin.isBlank()) {
-                                    go(5)
+                                    go(6)
                                 } else {
                                     securityMessage = null
                                     if (pin.length != 4 || pin != confirmPin) {
@@ -359,7 +369,7 @@ fun OnboardingScreen(
                                                 biometric = settings.biometric,
                                                 panicPin = panicPin,
                                             )
-                                            if (ok) go(5) else securityMessage = "Не удалось сохранить PIN"
+                                            if (ok) go(6) else securityMessage = "Не удалось сохранить PIN"
                                         }
                                     }
                                 }
@@ -378,6 +388,48 @@ fun OnboardingScreen(
 
     if (showPrivacy) {
         PrivacyPolicyDialog(onDismiss = { showPrivacy = false })
+    }
+}
+
+@Composable
+private fun OnboardingIconOption(
+    title: String,
+    res: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceContainerLow)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = RoundedCornerShape(20.dp),
+            )
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            )
+            .padding(vertical = Spacing.m, horizontal = Spacing.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(res),
+            contentDescription = null,
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(18.dp)),
+        )
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
 
@@ -425,7 +477,7 @@ private fun StepTitle(title: String, subtitle: String) {
 private fun WelcomeStep() {
     Spacer(Modifier.height(Spacing.l))
     Image(
-        painter = painterResource(R.drawable.ic_app_logo),
+        painter = painterResource(appLogoResource()),
         contentDescription = "Иконка приложения Орбита",
         modifier = Modifier
             .size(104.dp)
@@ -613,6 +665,45 @@ private fun AuthStep(
 }
 
 @Composable
+private fun PeriodSystemStep(
+    settings: ru.csho.diary.domain.model.AppSettings,
+    onUpdate: (suspend (ru.csho.diary.data.settings.SettingsRepository) -> Unit) -> Unit,
+) {
+    StepTitle(
+        "Учебные периоды",
+        "Как в вашей школе считают итоги? Это можно изменить позже в настройках.",
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        listOf(
+            PeriodSystem.QUARTER to "Четверти и полугодия",
+            PeriodSystem.TRIMESTER to "Триместры",
+        ).forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = settings.periodSystem == value,
+                onClick = { onUpdate { it.setPeriodSystem(value) } },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                label = {
+                    Text(
+                        label,
+                        maxLines = 2,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
+            )
+        }
+    }
+    Text(
+        if (settings.periodSystem == PeriodSystem.TRIMESTER) {
+            "Год делится на три триместра. В разделе «Год» также доступны 1-е и 2-е полугодие."
+        } else {
+            "Год делится на четыре четверти. Итоги также доступны за 1-е и 2-е полугодие."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun AppearanceStep(
     settings: ru.csho.diary.domain.model.AppSettings,
     onUpdate: (suspend (ru.csho.diary.data.settings.SettingsRepository) -> Unit) -> Unit,
@@ -638,6 +729,26 @@ private fun AppearanceStep(
                 onCheckedChange = { value -> onUpdate { it.setDynamicColor(value) } },
             )
         }
+    }
+    Text("Иконка приложения", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        OnboardingIconOption(
+            title = "Светлая",
+            res = R.drawable.ic_orbita_light,
+            selected = !settings.appIconDark,
+            onClick = { onUpdate { it.setAppIconDark(false) } },
+            modifier = Modifier.weight(1f),
+        )
+        OnboardingIconOption(
+            title = "Тёмная",
+            res = R.drawable.ic_orbita_dark,
+            selected = settings.appIconDark,
+            onClick = { onUpdate { it.setAppIconDark(true) } },
+            modifier = Modifier.weight(1f),
+        )
     }
     Text("Тема", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -712,21 +823,27 @@ private fun AppearanceStep(
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Обводка новых оценок", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Выделять новые оценки", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Выделять чипы новых оценок рамкой",
+                    "Ореол и рамка у чипов новых оценок",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Switch(
-                checked = settings.newGradeChipBorderEnabled,
-                onCheckedChange = { value -> onUpdate { it.setNewGradeChipBorderEnabled(value) } },
+                checked = settings.newGradeHighlightEnabled,
+                onCheckedChange = { value -> onUpdate { it.setNewGradeHighlightEnabled(value) } },
             )
         }
-        if (settings.newGradeChipBorderEnabled) {
+        if (settings.newGradeHighlightEnabled) {
+            Text("Цвет выделения", style = MaterialTheme.typography.labelMedium)
+            NewGradeColorPicker(
+                selected = settings.newGradeHighlightColor,
+                onSelect = { color -> onUpdate { it.setNewGradeHighlightColor(color) } },
+            )
+            Spacer(Modifier.height(Spacing.xs))
             Text(
-                "Толщина: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
+                "Толщина рамки: ${(settings.newGradeChipBorderWidthDp * 10f).roundToInt() / 10f} dp",
                 style = MaterialTheme.typography.labelMedium,
             )
             Slider(
@@ -758,6 +875,12 @@ private fun AppearanceStep(
             )
         }
         if (settings.newGradeCardBorderEnabled) {
+            Text("Цвет обводки", style = MaterialTheme.typography.labelMedium)
+            NewGradeColorPicker(
+                selected = settings.newGradeCardBorderColor,
+                onSelect = { color -> onUpdate { it.setNewGradeCardBorderColor(color) } },
+            )
+            Spacer(Modifier.height(Spacing.xs))
             Text(
                 "Толщина: ${(settings.newGradeCardBorderWidthDp * 10f).roundToInt() / 10f} dp",
                 style = MaterialTheme.typography.labelMedium,
@@ -783,7 +906,7 @@ private fun AppearanceStep(
                 border = if (settings.newGradeCardBorderEnabled) {
                     BorderStroke(
                         settings.newGradeCardBorderWidthDp.dp,
-                        MaterialTheme.colorScheme.error,
+                        androidx.compose.ui.graphics.Color(settings.newGradeCardBorderColor),
                     )
                 } else {
                     null

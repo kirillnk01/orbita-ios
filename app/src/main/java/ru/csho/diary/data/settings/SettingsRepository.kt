@@ -28,19 +28,26 @@ class SettingsRepository(private val context: Context) {
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val amoled = booleanPreferencesKey("amoled")
         val themeMode = intPreferencesKey("theme_mode")
+        val appIconDark = booleanPreferencesKey("app_icon_dark")
         val accentSeed = intPreferencesKey("accent_seed")
         val fontStyle = intPreferencesKey("font_style")
         val cornerStyle = intPreferencesKey("corner_style")
         val navStyle = intPreferencesKey("nav_style")
         val gradeShape = intPreferencesKey("grade_shape")
+        val gradeShapeId = stringPreferencesKey("grade_shape_id")
+        val lockShapeId = stringPreferencesKey("lock_shape_id")
+        val widgetShapeId = stringPreferencesKey("widget_shape_id")
         val subjectSort = intPreferencesKey("subject_sort")
-        val newGradeChipBorderEnabled = booleanPreferencesKey("new_grade_chip_border_enabled")
+        val newGradeHighlightEnabled = booleanPreferencesKey("new_grade_highlight_enabled")
         val newGradeChipBorderWidth = floatPreferencesKey("new_grade_chip_border_width_dp")
         val newGradeCardBorderEnabled = booleanPreferencesKey("new_grade_card_border_enabled")
         val newGradeCardBorderWidth = floatPreferencesKey("new_grade_card_border_width_dp")
+        val newGradeHighlightColor = intPreferencesKey("new_grade_highlight_color")
+        val newGradeCardBorderColor = intPreferencesKey("new_grade_card_border_color")
         val uiScale = intPreferencesKey("ui_scale")
         val periodKind = intPreferencesKey("selected_period_type")
         val periodSysGuid = stringPreferencesKey("selected_period_guid")
+        val periodSystem = intPreferencesKey("period_system")
         val wallpaper = stringPreferencesKey("wallpaper_uri")
         val wallpaperBlur = intPreferencesKey("wallpaper_blur")
         val wallpaperDim = intPreferencesKey("wallpaper_dim")
@@ -87,6 +94,10 @@ class SettingsRepository(private val context: Context) {
         val gradeNotifyMinute = intPreferencesKey("grade_notify_minute")
         val resultsNotified = stringPreferencesKey("results_notified")
         val batteryPromptShown = booleanPreferencesKey("battery_prompt_shown")
+        val tutorialHomeCompleted = booleanPreferencesKey("tutorial_home_completed")
+        val tutorialScheduleCompleted = booleanPreferencesKey("tutorial_schedule_completed")
+        val tutorialGradesCompleted = booleanPreferencesKey("tutorial_grades_completed")
+        val tutorialDisabled = booleanPreferencesKey("tutorial_disabled")
 
         // Демо-режим: отдельные ключи, реальная сессия не затрагивается.
         val demoMode = booleanPreferencesKey("demo_mode")
@@ -107,19 +118,27 @@ class SettingsRepository(private val context: Context) {
             dynamicColor = prefs[Keys.dynamicColor] ?: false,
             amoled = prefs[Keys.amoled] ?: false,
             themeMode = prefs[Keys.themeMode] ?: 0,
+            appIconDark = prefs[Keys.appIconDark] ?: false,
             accentSeed = prefs[Keys.accentSeed] ?: 0xFFB57BFF.toInt(),
             fontStyle = prefs[Keys.fontStyle] ?: 0,
             cornerStyle = prefs[Keys.cornerStyle] ?: 0,
             navStyle = prefs[Keys.navStyle] ?: 0,
             gradeShape = prefs[Keys.gradeShape] ?: 2,
+            gradeShapeId = prefs[Keys.gradeShapeId]
+                ?: ru.csho.diary.ui.theme.ShapeLibrary.legacyGradeShape(prefs[Keys.gradeShape] ?: 2),
+            lockShapeId = prefs[Keys.lockShapeId] ?: ru.csho.diary.ui.theme.ShapeLibrary.RANDOM_ID,
+            widgetShapeId = prefs[Keys.widgetShapeId] ?: ru.csho.diary.ui.theme.ShapeLibrary.DEFAULT_WIDGET_ID,
             subjectSort = prefs[Keys.subjectSort] ?: 1,
-            newGradeChipBorderEnabled = prefs[Keys.newGradeChipBorderEnabled] ?: false,
+            newGradeHighlightEnabled = prefs[Keys.newGradeHighlightEnabled] ?: true,
             newGradeChipBorderWidthDp = prefs[Keys.newGradeChipBorderWidth] ?: 2f,
             newGradeCardBorderEnabled = prefs[Keys.newGradeCardBorderEnabled] ?: false,
             newGradeCardBorderWidthDp = prefs[Keys.newGradeCardBorderWidth] ?: 2f,
+            newGradeHighlightColor = prefs[Keys.newGradeHighlightColor] ?: 0xFFFFB300.toInt(),
+            newGradeCardBorderColor = prefs[Keys.newGradeCardBorderColor] ?: 0xFFE53935.toInt(),
             uiScale = prefs[Keys.uiScale] ?: 1,
             periodKind = prefs[Keys.periodKind] ?: 0,
             periodSysGuid = prefs[Keys.periodSysGuid] ?: "",
+            periodSystem = prefs[Keys.periodSystem] ?: 0,
             wallpaperUri = prefs[Keys.wallpaper] ?: "",
             wallpaperBlur = prefs[Keys.wallpaperBlur] ?: 12,
             wallpaperDim = prefs[Keys.wallpaperDim] ?: 20,
@@ -165,6 +184,10 @@ class SettingsRepository(private val context: Context) {
             gradeNotifyHour = prefs[Keys.gradeNotifyHour] ?: 8,
             gradeNotifyMinute = prefs[Keys.gradeNotifyMinute] ?: 0,
             batteryPromptShown = prefs[Keys.batteryPromptShown] ?: false,
+            tutorialHomeCompleted = prefs[Keys.tutorialHomeCompleted] ?: false,
+            tutorialScheduleCompleted = prefs[Keys.tutorialScheduleCompleted] ?: false,
+            tutorialGradesCompleted = prefs[Keys.tutorialGradesCompleted] ?: false,
+            tutorialDisabled = prefs[Keys.tutorialDisabled] ?: false,
             demoMode = prefs[Keys.demoMode] ?: false,
             demoSeededAt = prefs[Keys.demoSeededAt] ?: 0L,
         )
@@ -182,13 +205,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDynamicColor(value: Boolean) = edit { it[Keys.dynamicColor] = value }
     suspend fun setAmoled(value: Boolean) = edit { it[Keys.amoled] = value }
     suspend fun setThemeMode(value: Int) = edit { it[Keys.themeMode] = value }
+    suspend fun setAppIconDark(value: Boolean) = edit { it[Keys.appIconDark] = value }
     suspend fun setAccent(value: Int) = edit { it[Keys.accentSeed] = value }
     suspend fun setFont(value: Int) = edit { it[Keys.fontStyle] = value }
     suspend fun setCorners(value: Int) = edit { it[Keys.cornerStyle] = value }
     suspend fun setNavStyle(value: Int) = edit { it[Keys.navStyle] = value }
     suspend fun setGradeShape(value: Int) = edit { it[Keys.gradeShape] = value }
+    suspend fun setGradeShapeId(value: String) = edit { it[Keys.gradeShapeId] = value }
+    suspend fun setLockShapeId(value: String) = edit { it[Keys.lockShapeId] = value }
+    suspend fun setWidgetShapeId(value: String) = edit { it[Keys.widgetShapeId] = value }
     suspend fun setSubjectSort(value: Int) = edit { it[Keys.subjectSort] = value }
-    suspend fun setNewGradeChipBorderEnabled(value: Boolean) = edit { it[Keys.newGradeChipBorderEnabled] = value }
+    suspend fun setNewGradeHighlightEnabled(value: Boolean) = edit { it[Keys.newGradeHighlightEnabled] = value }
     suspend fun setNewGradeChipBorderWidth(value: Float) = edit {
         it[Keys.newGradeChipBorderWidth] = value.coerceIn(1f, 4f)
     }
@@ -196,6 +223,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNewGradeCardBorderWidth(value: Float) = edit {
         it[Keys.newGradeCardBorderWidth] = value.coerceIn(1f, 4f)
     }
+    suspend fun setNewGradeHighlightColor(value: Int) = edit { it[Keys.newGradeHighlightColor] = value }
+    suspend fun setNewGradeCardBorderColor(value: Int) = edit { it[Keys.newGradeCardBorderColor] = value }
     suspend fun setUiScale(value: Int) = edit { it[Keys.uiScale] = value }
     suspend fun setShowPeriodAverages(value: Boolean) =
         edit { it[Keys.showPeriodAverages] = value }
@@ -204,8 +233,29 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoMarkGradesRead(value: Boolean) =
         edit { it[Keys.autoMarkGradesRead] = value }
 
+    // --- Интерактивное обучение -------------------------------------------
+
+    suspend fun setTutorialHomeCompleted() = edit { it[Keys.tutorialHomeCompleted] = true }
+    suspend fun setTutorialScheduleCompleted() = edit { it[Keys.tutorialScheduleCompleted] = true }
+    suspend fun setTutorialGradesCompleted() = edit { it[Keys.tutorialGradesCompleted] = true }
+    suspend fun setTutorialDisabled(value: Boolean) = edit { it[Keys.tutorialDisabled] = value }
+
+    /** Сбросить пройденные подсказки, чтобы пройти обучение заново. */
+    suspend fun resetTutorials() = edit {
+        it[Keys.tutorialHomeCompleted] = false
+        it[Keys.tutorialScheduleCompleted] = false
+        it[Keys.tutorialGradesCompleted] = false
+        it[Keys.tutorialDisabled] = false
+    }
+
+    /** Полная очистка DataStore (кнопка «Удалить всё»). */
+    suspend fun resetAll() = edit { it.clear() }
+
     /** Тип периода «Оценок»: QUARTER / SEMESTER / YEAR. */
     suspend fun setPeriodKind(value: Int) = edit { it[Keys.periodKind] = value }
+
+    /** Система учебных периодов: 0 — четверти и полугодия, 1 — триместры. */
+    suspend fun setPeriodSystem(value: Int) = edit { it[Keys.periodSystem] = value }
 
     /** Выбранный период по sysGuid: пустая строка — «как сейчас». */
     suspend fun setPeriodSysGuid(value: String) = edit { it[Keys.periodSysGuid] = value }
@@ -417,11 +467,21 @@ class SettingsRepository(private val context: Context) {
             // Новые ключи могут ещё не быть в prefs: всё равно должны
             // импортироваться из резервной копии.
             val extraKeys: Map<String, Preferences.Key<*>> = mapOf(
-                Keys.newGradeChipBorderEnabled.name to Keys.newGradeChipBorderEnabled,
+                Keys.newGradeHighlightEnabled.name to Keys.newGradeHighlightEnabled,
+                Keys.appIconDark.name to Keys.appIconDark,
                 Keys.newGradeChipBorderWidth.name to Keys.newGradeChipBorderWidth,
                 Keys.newGradeCardBorderEnabled.name to Keys.newGradeCardBorderEnabled,
                 Keys.newGradeCardBorderWidth.name to Keys.newGradeCardBorderWidth,
+                Keys.newGradeHighlightColor.name to Keys.newGradeHighlightColor,
+                Keys.newGradeCardBorderColor.name to Keys.newGradeCardBorderColor,
                 Keys.autoMarkGradesRead.name to Keys.autoMarkGradesRead,
+                Keys.tutorialHomeCompleted.name to Keys.tutorialHomeCompleted,
+                Keys.tutorialScheduleCompleted.name to Keys.tutorialScheduleCompleted,
+                Keys.tutorialGradesCompleted.name to Keys.tutorialGradesCompleted,
+                Keys.tutorialDisabled.name to Keys.tutorialDisabled,
+                Keys.gradeShapeId.name to Keys.gradeShapeId,
+                Keys.lockShapeId.name to Keys.lockShapeId,
+                Keys.widgetShapeId.name to Keys.widgetShapeId,
             )
             values.forEach { (name, raw) ->
                 val key = prefs.asMap().keys.firstOrNull { it.name == name }
@@ -438,15 +498,18 @@ class SettingsRepository(private val context: Context) {
                     Keys.showOnlyImportant, Keys.debugUnlocked, Keys.hideSubjectsInStats,
                     Keys.bellCustom, Keys.dashboardConfigured, Keys.autoUpdateCheck,
                     Keys.notificationsEnabled, Keys.batteryPromptShown,
-                    Keys.newGradeChipBorderEnabled, Keys.newGradeCardBorderEnabled,
+                    Keys.newGradeHighlightEnabled, Keys.newGradeCardBorderEnabled, Keys.appIconDark,
                     Keys.autoMarkGradesRead,
+                    Keys.tutorialHomeCompleted, Keys.tutorialScheduleCompleted,
+                    Keys.tutorialGradesCompleted, Keys.tutorialDisabled,
                     -> raw.toBooleanOrNull()?.let { edit[key as Preferences.Key<Boolean>] = it }
 
                     Keys.themeMode, Keys.accentSeed, Keys.fontStyle, Keys.cornerStyle,
                     Keys.navStyle, Keys.wallpaperBlur, Keys.wallpaperDim, Keys.searchEngine,
                     Keys.remindHour, Keys.remindMinute, Keys.firstLessonMinutes,
-                    Keys.gradeShape, Keys.periodKind, Keys.gradeNotificationTimeout,
+                    Keys.gradeShape, Keys.periodKind, Keys.periodSystem, Keys.gradeNotificationTimeout,
                     Keys.gradeNotifyHour, Keys.gradeNotifyMinute,
+                    Keys.newGradeHighlightColor, Keys.newGradeCardBorderColor,
                     -> raw.toIntOrNull()?.let { edit[key as Preferences.Key<Int>] = it }
 
                     Keys.gradeThreshold -> raw.toFloatOrNull()?.let {

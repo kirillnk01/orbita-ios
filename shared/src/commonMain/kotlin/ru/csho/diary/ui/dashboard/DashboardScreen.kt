@@ -27,7 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -47,6 +48,10 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +85,8 @@ import ru.csho.diary.core.plusDays
 import ru.csho.diary.core.minusDays
 import ru.csho.diary.core.DateTools
 import ru.csho.diary.core.FormatTools
+import ru.csho.diary.domain.Greeting
+import ru.csho.diary.domain.model.Account
 import ru.csho.diary.domain.model.Lesson
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.components.ActionPill
@@ -95,9 +102,12 @@ import ru.csho.diary.ui.components.OnlinePill
 import ru.csho.diary.ui.components.SkeletonList
 import ru.csho.diary.ui.theme.Sizes
 import ru.csho.diary.ui.theme.Spacing
+import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import ru.csho.diary.ui.theme.pill
+import ru.csho.diary.ui.components.tutorialAnchor
 
 /**
  * Главный экран — модульный дашборд. Порядок и видимость карточек хранятся
@@ -118,6 +128,18 @@ fun DashboardScreen(
     val bells by vm.bells.collectAsStateWithLifecycle()
     val announcements by vm.announcements.collectAsStateWithLifecycle()
     val account = dashboard.account
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val activeAccount by vm.activeAccount.collectAsStateWithLifecycle()
+    val profileAccount = activeAccount ?: account
+    val profileSid = profileAccount?.sid.orEmpty()
+    val multipleChildren = profileSid.isNotBlank() && accounts.count { it.sid == profileSid } > 1
+    val isParentProfile = Greeting.isParent(profileAccount, multipleChildren)
+    val currentHour = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).time.hour
+    val greetingText = Greeting.forAccount(profileAccount, currentHour, multipleChildren)
+    var profileMenu by rememberSaveable { mutableStateOf(false) }
+    var childMenu by rememberSaveable { mutableStateOf(false) }
+    var renameDialog by rememberSaveable { mutableStateOf(false) }
+    var nameInput by rememberSaveable { mutableStateOf("") }
 
     var selected by remember { mutableStateOf<Lesson?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -136,6 +158,7 @@ fun DashboardScreen(
     val selectedDate = DateTools.parseDate(homeDate) ?: DateTools.today()
     val isToday = selectedDate == DateTools.today()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val collapsedTitle = scrollBehavior.state.collapsedFraction > 0.5f
 
     val loading = sync.syncing && dashboard.lessons.isEmpty() && sync.lastSyncAt == 0L
     val failed = !loading && dashboard.lessons.isEmpty() && !online && sync.lastSyncAt == 0L
@@ -154,6 +177,10 @@ fun DashboardScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             LargeTopAppBar(
+                modifier = Modifier.tutorialAnchor("home_top"),
+                // У родителя в заголовке три строки: приветствие, чип ребёнка и
+                // дата с «онлайн» — стандартной высоты не хватает.
+                expandedHeight = if (isParentProfile && !editing) 196.dp else TopAppBarDefaults.LargeAppBarExpandedHeight,
                 title = {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +188,7 @@ fun DashboardScreen(
                                 if (editing) {
                                     "Настройка главной"
                                 } else {
-                                    "${DateTools.greeting(kotlinx.datetime.Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).time.hour)}, ${account?.firstName ?: "друг"}"
+                                    greetingText
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -173,7 +200,55 @@ fun DashboardScreen(
                                 DemoChip()
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isParentProfile && !editing && !collapsedTitle && profileAccount != null) {
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .clip(MaterialTheme.shapes.pill)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .clickable { childMenu = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        Greeting.childChip(profileAccount!!),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = childMenu,
+                                    onDismissRequest = { childMenu = false },
+                                ) {
+                                    ProfileMenuItems(
+                                        accounts = accounts,
+                                        activeGuid = profileAccount!!.guid,
+                                        onSelect = { item ->
+                                            childMenu = false
+                                            if (item.guid != profileAccount!!.guid) vm.switchAccount(item.guid)
+                                        },
+                                        onRename = {
+                                            childMenu = false
+                                            nameInput = if (isParentProfile) profileAccount!!.parentName.orEmpty()
+                                            else profileAccount!!.name
+                                            renameDialog = true
+                                        },
+                                        onAdd = {
+                                            childMenu = false
+                                            vm.logout()
+                                        },
+                                        onOpenMore = {
+                                            childMenu = false
+                                            navigate("more")
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        if (!collapsedTitle) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 if (editing) {
                                     "Стрелки меняют порядок, глаз скрывает карточку"
@@ -203,13 +278,42 @@ fun DashboardScreen(
                             Icon(Icons.Rounded.Close, contentDescription = "Закрыть настройку")
                         }
                     } else {
-                        Avatar(
-                            initials = account?.initials ?: "Ц",
-                            imagePath = settings.avatarPath,
-                            modifier = Modifier
-                                .padding(start = Spacing.s)
-                                .clickable { navigate("more") },
-                        )
+                        Box {
+                            Avatar(
+                                initials = profileAccount?.initials ?: "Ц",
+                                imagePath = settings.avatarPath,
+                                modifier = Modifier
+                                    .padding(start = Spacing.s)
+                                    .clickable { profileMenu = true },
+                            )
+                            DropdownMenu(
+                                expanded = profileMenu,
+                                onDismissRequest = { profileMenu = false },
+                            ) {
+                                ProfileMenuItems(
+                                    accounts = accounts,
+                                    activeGuid = profileAccount?.guid,
+                                    onSelect = { item ->
+                                        profileMenu = false
+                                        if (item.guid != profileAccount?.guid) vm.switchAccount(item.guid)
+                                    },
+                                    onRename = {
+                                        profileMenu = false
+                                        nameInput = if (isParentProfile) profileAccount?.parentName.orEmpty()
+                                        else profileAccount?.name.orEmpty()
+                                        renameDialog = true
+                                    },
+                                    onAdd = {
+                                        profileMenu = false
+                                        vm.logout()
+                                    },
+                                    onOpenMore = {
+                                        profileMenu = false
+                                        navigate("more")
+                                    },
+                                )
+                            }
+                        }
                     }
                 },
                 actions = {
@@ -409,6 +513,13 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = Spacing.screen)
+                                .then(
+                                    if (type == DashboardCardType.RECENT_GRADES) {
+                                        Modifier.tutorialAnchor("home_new_grades")
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .testTag("dashboard_card_${type.id}"),
                         ) {
                             if (editing) {
@@ -481,6 +592,93 @@ fun DashboardScreen(
             onSaveNote = { note, photo -> vm.saveHomeworkNote(lesson, note, photo) },
         )
     }
+
+    if (renameDialog && profileAccount != null) {
+        AlertDialog(
+            onDismissRequest = { renameDialog = false },
+            title = { Text(if (isParentProfile) "Имя родителя" else "Имя профиля") },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text(if (isParentProfile) "Имя родителя" else "Имя") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    renameDialog = false
+                    if (isParentProfile) vm.setParentName(profileAccount.guid, nameInput)
+                    else vm.renameAccount(profileAccount.guid, nameInput)
+                }) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameDialog = false }) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileMenuItems(
+    accounts: List<Account>,
+    activeGuid: String?,
+    onSelect: (Account) -> Unit,
+    onRename: () -> Unit,
+    onAdd: () -> Unit,
+    onOpenMore: () -> Unit,
+) {
+    accounts.forEach { item ->
+        DropdownMenuItem(
+            text = {
+                Column {
+                    Text(
+                        item.name.ifBlank { "Ученик" },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (item.guid == activeGuid) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    val sub = listOfNotNull(
+                        item.grade.takeIf { it.isNotBlank() },
+                        item.parentName?.takeIf { it.isNotBlank() }?.let { "Родитель: $it" },
+                    ).joinToString(" • ")
+                    if (sub.isNotBlank()) {
+                        Text(
+                            sub,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            },
+            leadingIcon = { Avatar(initials = item.initials, size = 32) },
+            trailingIcon = if (item.guid == activeGuid) {
+                { Icon(Icons.Rounded.Check, contentDescription = "Текущий профиль") }
+            } else {
+                null
+            },
+            onClick = { onSelect(item) },
+        )
+    }
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text("Изменить имя") },
+        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+        onClick = onRename,
+    )
+    DropdownMenuItem(
+        text = { Text("+ Добавить аккаунт") },
+        leadingIcon = { Icon(Icons.Rounded.PersonAdd, contentDescription = null) },
+        onClick = onAdd,
+    )
+    DropdownMenuItem(
+        text = { Text("Профиль и настройки") },
+        leadingIcon = { Icon(Icons.Rounded.ManageAccounts, contentDescription = null) },
+        onClick = onOpenMore,
+    )
 }
 
 @Composable
@@ -691,50 +889,55 @@ private fun DashboardDateStrip(selected: LocalDate) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.screen),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        (0..6).forEach { offset ->
-            val date = monday.plusDays(offset.toLong())
-            val isSelected = date == selected
-            val isToday = date == DateTools.today()
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = Sizes.minTouch)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(
-                        when {
-                            isSelected -> MaterialTheme.colorScheme.primary
-                            isToday -> MaterialTheme.colorScheme.primaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f)
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            (0..6).forEach { offset ->
+                val date = monday.plusDays(offset.toLong())
+                val isSelected = date == selected
+                val isToday = date == DateTools.today()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = Sizes.minTouch)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(
+                            when {
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                isToday -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f)
+                            },
+                        )
+                        .padding(vertical = Spacing.s),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        DateTools.shortWeekday(date),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                            isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        maxLines = 1,
                     )
-                    .padding(vertical = Spacing.s),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    DateTools.shortWeekday(date),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                )
-                Text(
-                    date.dayOfMonth.toString(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                )
+                    Text(
+                        date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                            isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

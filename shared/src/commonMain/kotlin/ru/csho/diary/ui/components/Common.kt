@@ -28,6 +28,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -95,6 +99,7 @@ import ru.csho.diary.domain.model.AppSettings
 import ru.csho.diary.domain.model.SyncState
 import ru.csho.diary.ui.theme.GradeColors
 import ru.csho.diary.ui.theme.GradeShapeMorph
+import ru.csho.diary.ui.theme.LocalAppIconDark
 import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.LocalWallpaper
 import ru.csho.diary.ui.theme.MorphPolygonShape
@@ -424,6 +429,7 @@ fun GradePill(
         Modifier
     }
 
+    val borders = LocalNewGradeBorders.current
     val shownText = label ?: value.toString()
     val multi = shownText.length > 1
     Box(
@@ -450,11 +456,24 @@ fun GradePill(
                     scaleX = s
                     scaleY = s
                 }
+                .then(
+                    if (isNew && borders.highlightEnabled && borders.highlightColor.alpha > 0f) {
+                        Modifier
+                            .clip(shape)
+                            .background(borders.highlightColor)
+                            .padding(3.dp)
+                    } else {
+                        Modifier
+                    },
+                )
                 .clip(shape)
                 .background(container)
                 .then(
-                    if (isNew && LocalNewGradeBorders.current.chipEnabled) {
-                        Modifier.border(BorderStroke(LocalNewGradeBorders.current.chipWidth, Color(0xFFE53935)), shape)
+                    if (isNew && borders.highlightEnabled) {
+                        Modifier.border(
+                            BorderStroke(borders.chipWidth, borders.highlightColor),
+                            shape,
+                        )
                     } else {
                         Modifier
                     },
@@ -470,7 +489,7 @@ fun GradePill(
                     multi -> MaterialTheme.typography.titleMedium
                     compact -> MaterialTheme.typography.labelLarge
                     else -> MaterialTheme.typography.titleLarge
-                },
+                }.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 textDecoration = if (strikethrough) {
                     androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -478,6 +497,66 @@ fun GradePill(
                     null
                 },
             )
+        }
+    }
+}
+
+/** Палитра для настройки цветов новых оценок. */
+val NewGradeColorOptions = listOf(
+    0xFFE53935.toInt(),
+    0xFFFB8C00.toInt(),
+    0xFFFFB300.toInt(),
+    0xFF43A047.toInt(),
+    0xFF00897B.toInt(),
+    0xFF1E88E5.toInt(),
+    0xFF5E35B1.toInt(),
+    0xFFD81B60.toInt(),
+    0xFF546E7A.toInt(),
+)
+
+/** Ряд круглых образцов цвета с галочкой у выбранного. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NewGradeColorPicker(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        NewGradeColorOptions.forEach { argb ->
+            val isSelected = selected == argb
+            val swatch = Color(argb)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+                                CircleShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(argb) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = if (swatch.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -849,20 +928,59 @@ fun averageGradeColor(average: Double): Color {
     return GradeColors.average(average, dark)
 }
 
+/**
+ * Иконка «Орбиты»: раскрытая книга на волнистой подложке.
+ * Светлый и тёмный варианты синхронизированы с иконкой на рабочем столе.
+ */
 @Composable
-fun AppLogo(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 48.dp) {
-    Box(
+fun AppLogo(
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 48.dp,
+    darkOverride: Boolean? = null,
+) {
+    val dark = darkOverride ?: LocalAppIconDark.current
+    val bg = if (dark) Color(0xFF1A1530) else Color(0xFFE9DFFF)
+    val book = if (dark) Color(0xFFD8CCFF) else Color(0xFF3B1E6E)
+    val wave = if (dark) Color(0xFF7C6CF2) else Color(0xFF9C7BFF)
+    Canvas(
         modifier = modifier
             .size(size)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.28f))
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.28f)),
     ) {
-        Icon(
-            Icons.Rounded.School,
-            contentDescription = "Орбита",
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(size * 0.56f),
+        val w = this.size.width
+        val h = this.size.height
+        drawRect(color = bg)
+        val wavePath = Path().apply {
+            moveTo(0f, h * 0.76f)
+            cubicTo(w * 0.20f, h * 0.62f, w * 0.36f, h * 0.92f, w * 0.56f, h * 0.78f)
+            cubicTo(w * 0.72f, h * 0.66f, w * 0.86f, h * 0.84f, w, h * 0.72f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(wavePath, wave.copy(alpha = if (dark) 0.55f else 0.38f))
+        val leftPage = Path().apply {
+            moveTo(w * 0.50f, h * 0.32f)
+            cubicTo(w * 0.41f, h * 0.25f, w * 0.28f, h * 0.25f, w * 0.20f, h * 0.29f)
+            lineTo(w * 0.20f, h * 0.70f)
+            cubicTo(w * 0.28f, h * 0.66f, w * 0.41f, h * 0.67f, w * 0.50f, h * 0.74f)
+            close()
+        }
+        val rightPage = Path().apply {
+            moveTo(w * 0.50f, h * 0.32f)
+            cubicTo(w * 0.59f, h * 0.25f, w * 0.72f, h * 0.25f, w * 0.80f, h * 0.29f)
+            lineTo(w * 0.80f, h * 0.70f)
+            cubicTo(w * 0.72f, h * 0.66f, w * 0.59f, h * 0.67f, w * 0.50f, h * 0.74f)
+            close()
+        }
+        drawPath(leftPage, book)
+        drawPath(rightPage, book)
+        drawLine(
+            color = bg.copy(alpha = 0.85f),
+            start = Offset(w * 0.50f, h * 0.32f),
+            end = Offset(w * 0.50f, h * 0.74f),
+            strokeWidth = w * 0.025f,
+            cap = StrokeCap.Round,
         )
     }
 }

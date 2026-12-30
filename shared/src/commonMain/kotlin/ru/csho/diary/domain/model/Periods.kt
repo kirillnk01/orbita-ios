@@ -9,6 +9,15 @@ object PeriodKind {
     const val YEAR = 2
     const val ALL = -1
 }
+object PeriodSystem {
+    /** Четверти и полугодия. */
+    const val QUARTER = 0
+    /** Триместры. */
+    const val TRIMESTER = 1
+
+    fun title(value: Int): String =
+        if (value == TRIMESTER) "Триместры" else "Четверти и полугодия"
+}
 
 fun Period.kind(): Int = when (gradeTypeGuid.trim()) {
     "1", "2", "3", "4" -> PeriodKind.QUARTER
@@ -118,13 +127,40 @@ fun Period.contains(date: LocalDate): Boolean {
     return date >= begin && date <= end
 }
 
-fun List<Period>.orderedPeriods(): List<Period> = sortedWith(
-    compareBy<Period>(
+fun List<Period>.orderedPeriods(): List<Period> {
+    // Четверти и полугодия — строго по номеру (1, 2, 3, 4), затем по дате.
+    // Портал иногда отдаёт «Вторую четверть» раньше «Первой» или с иной датой.
+    val comparator = compareBy<Period>(
         { it.kind() },
+        {
+            val numbered = it.kind() == PeriodKind.QUARTER || it.kind() == PeriodKind.SEMESTER
+            if (numbered) ordinalNumber(it.name) ?: 99 else 0
+        },
         { DateTools.parseDate(it.dateBegin)?.toEpochDays() ?: Int.MAX_VALUE },
         { it.name.lowercase() },
-    ),
-)
+    )
+    val ordered = sortedWith(comparator)
+    if (ordered.any { it.kind() == PeriodKind.SEMESTER }) return ordered
+    // Портал часто отдаёт только четверти/триместры и год. Полугодия
+    // достраиваем сами: первая половина периодов и вторая половина.
+    val units = ordered.filter { it.kind() == PeriodKind.QUARTER }
+    if (units.size < 2) return ordered
+    val split = (units.size + 1) / 2
+    val halves = listOf(units.take(split), units.drop(split)).filter { it.isNotEmpty() }
+    val derived = halves.mapIndexed { index, list ->
+        val begin = list.minByOrNull { DateTools.parseDate(it.dateBegin)?.toEpochDays() ?: Int.MAX_VALUE }!!
+        val end = list.maxByOrNull { DateTools.parseDate(it.dateEnd)?.toEpochDays() ?: Int.MIN_VALUE }!!
+        Period(
+            sysGuid = "derived-semester-${index + 1}",
+            periodGuid = "derived-semester-${index + 1}",
+            name = "${index + 1} полугодие",
+            dateBegin = begin.dateBegin,
+            dateEnd = end.dateEnd,
+            gradeTypeGuid = if (index == 0) "5" else "6",
+        )
+    }
+    return (ordered + derived).sortedWith(comparator)
+}
 
 data class PeriodGroup(
     val kind: Int,

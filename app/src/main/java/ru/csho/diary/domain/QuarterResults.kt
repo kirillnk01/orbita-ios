@@ -43,11 +43,12 @@ object QuarterResults {
             .lastOrNull()
             ?: return null
         val period = active.first
-        val name = period.name.trim().ifBlank { "четверть" }
+        val trimester = period.name.contains("тримест", ignoreCase = true)
+        val name = period.name.trim().ifBlank { if (trimester) "триместр" else "четверть" }
         return QuarterResultsInfo(
             period = period,
-            title = "Итоги четверти готовы",
-            text = "Итоги четверти ($name) готовы — откройте табель.",
+            title = if (trimester) "Итоги триместра готовы" else "Итоги четверти готовы",
+            text = "Итоги ${if (trimester) "триместра" else "четверти"} ($name) готовы — откройте табель.",
             url = URL,
         )
     }

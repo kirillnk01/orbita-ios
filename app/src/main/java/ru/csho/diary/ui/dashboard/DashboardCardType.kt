@@ -22,6 +22,12 @@ enum class DashboardCardType(
     val description: String,
     val icon: ImageVector,
 ) {
+    RECENT_GRADES(
+        id = "recent_grades",
+        title = "Новые оценки",
+        description = "Свежие отметки по предметам",
+        icon = Icons.Rounded.Grade,
+    ),
     NEXT_LESSON(
         id = "next_lesson",
         title = "Следующий урок",
@@ -36,15 +42,9 @@ enum class DashboardCardType(
     ),
     TOMORROW_HOMEWORK(
         id = "tomorrow_homework",
-        title = "ДЗ на сегодня",
+        title = "Домашнее задание на сегодня",
         description = "Домашка на сегодня и на завтра, с копированием",
         icon = Icons.Rounded.EditNote,
-    ),
-    RECENT_GRADES(
-        id = "recent_grades",
-        title = "Новые оценки",
-        description = "Свежие отметки по предметам",
-        icon = Icons.Rounded.Grade,
     ),
     TODAY_SCHEDULE(
         id = "today_schedule",

@@ -47,8 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import ru.csho.diary.ui.AppViewModel
 import ru.csho.diary.ui.UnlockResult
-import ru.csho.diary.ui.components.Avatar
-import ru.csho.diary.ui.components.StickerBadge
+import ru.csho.diary.domain.Greeting
+import ru.csho.diary.ui.components.AppLogo
+import ru.csho.diary.ui.theme.LocalGradeShape
 import ru.csho.diary.ui.theme.Spacing
 
 @Composable
@@ -100,11 +101,9 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Стикер-бейдж и крупное имя: как блокировка на референсах.
+            // Иконка приложения и крупное имя (для родителя — имя родителя).
             Box {
-                StickerBadge(size = 104.dp, color = MaterialTheme.colorScheme.primaryContainer) {
-                    Avatar(account?.initials ?: "Ц", size = 52, imagePath = settings.avatarPath)
-                }
+                AppLogo(size = 104.dp)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -123,7 +122,13 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
             }
             Spacer(Modifier.height(Spacing.l))
             Text(
-                account?.shortName ?: "Орбита",
+                account?.let { acc ->
+                    if (acc.isParent) {
+                        Greeting.firstName(acc.parentName.orEmpty()).takeIf { it.isNotBlank() } ?: "Орбита"
+                    } else {
+                        acc.shortName
+                    }
+                } ?: "Орбита",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
@@ -144,7 +149,7 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .size(width = 22.dp, height = 22.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(LocalGradeShape.current)
                             .background(
                                 if (filled) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -153,7 +158,7 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
                                 1.dp,
                                 if (filled) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.outlineVariant,
-                                RoundedCornerShape(8.dp),
+                                LocalGradeShape.current,
                             ),
                     )
                 }
@@ -244,7 +249,7 @@ private fun KeypadButton(label: String, onClick: () -> Unit) {
     // Клавиши: крупные тональные круги без обводки и тени.
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = LocalGradeShape.current,
         color = if (label.isBlank()) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.size(76.dp),
     ) {

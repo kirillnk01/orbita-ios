@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ru.csho.diary.domain.model.Grade
+import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.Spacing
 
 /**
@@ -134,18 +135,22 @@ fun GradeDetailSheet(
                     }
                 }
             } else if (grade.isNew && !grade.isDeleted) {
+                val borders = LocalNewGradeBorders.current
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .background(
+                            if (borders.highlightEnabled) borders.highlightColor.copy(alpha = 0.22f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
                         .padding(Spacing.m),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         Icons.Rounded.School,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(Spacing.s))
@@ -153,7 +158,7 @@ fun GradeDetailSheet(
                         "Новая оценка",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

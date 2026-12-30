@@ -145,7 +145,7 @@ fun ChoicePill(
         modifier = modifier
             .height(40.dp)
             .clip(CircleShape)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
+            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
             .bounceClick(onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +154,7 @@ fun ChoicePill(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
@@ -162,7 +162,7 @@ fun ChoicePill(
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+            color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
