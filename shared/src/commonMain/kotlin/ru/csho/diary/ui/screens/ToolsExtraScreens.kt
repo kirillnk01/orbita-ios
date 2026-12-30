@@ -51,7 +51,7 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -168,7 +168,7 @@ fun SearchScreen(vm: ToolsViewModel, navigateBack: () -> Unit, navigate: (String
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(lessonHits, key = { it.id }) { lesson ->
+                    items(lessonHits, key = { it.id }, contentType = { "lesson" }) { lesson ->
                         AppCard(modifier = Modifier.fillMaxWidth(), onClick = { openLesson = lesson }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -216,7 +216,7 @@ fun SearchScreen(vm: ToolsViewModel, navigateBack: () -> Unit, navigate: (String
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(results, key = { it.id }) { hit ->
+                    items(results, key = { it.id }, contentType = { "hit" }) { hit ->
                         AppCard(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { navigate(hit.route) },
@@ -249,7 +249,7 @@ fun SearchScreen(vm: ToolsViewModel, navigateBack: () -> Unit, navigate: (String
     }
 
     openLesson?.let { lesson ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { openLesson = null },
             title = { Text(lesson.subject) },
             text = {
@@ -556,7 +556,7 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items, key = { it.id }) { item ->
+                    items(items, key = { it.id }, contentType = { "item" }) { item ->
                         AppCard(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
@@ -590,7 +590,7 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
     }
 
     openText?.let { (title, payload) ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { openText = null },
             title = { Text(title) },
             text = {
@@ -606,7 +606,7 @@ fun ArchiveScreen(vm: MoreViewModel, navigateBack: () -> Unit) {
         )
     }
     deleteId?.let { id ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { deleteId = null },
             title = { Text("Удалить срез?") },
             confirmButton = {
@@ -809,7 +809,11 @@ private fun SnapshotDetailScreen(
                     )
                 }
             } else {
-                items(grouped, key = { it.first.subjectGuid.ifBlank { it.first.name } }) { (subject, list) ->
+                items(
+                    grouped,
+                    key = { it.first.subjectGuid.ifBlank { it.first.name } },
+                    contentType = { "subject" },
+                ) { (subject, list) ->
                     CompositionLocalProvider(
                         LocalNewGradeBorders provides NewGradeBorders(
                             highlightEnabled = true,
@@ -981,7 +985,7 @@ fun BackupScreen(vm: ToolsViewModel, navigateBack: () -> Unit) {
     }
 
     if (importDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { importDialog = false },
             title = { Text("Импорт из JSON") },
             text = {
@@ -1174,7 +1178,7 @@ fun DiagnosticsScreen(
     }
 
     if (confirmClear) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Очистить кэш?") },
             text = { Text("Данные будут загружены заново при следующем обновлении.") },
@@ -1377,7 +1381,7 @@ fun TeachersScreen(vm: NotesViewModel, navigateBack: () -> Unit) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(teachers, key = { it.id }) { teacher ->
+                items(teachers, key = { it.id }, contentType = { "teacher" }) { teacher ->
                     AppCard(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { edit = teacher },
@@ -1436,7 +1440,7 @@ fun TeachersScreen(vm: NotesViewModel, navigateBack: () -> Unit) {
         )
     }
     delete?.let { teacher ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { delete = null },
             title = { Text("Удалить учителя?") },
             text = { Text(teacher.name) },
@@ -1461,7 +1465,7 @@ private fun TeacherDialog(
     var subject by remember(teacher?.id) { mutableStateOf(teacher?.subject.orEmpty()) }
     var note by remember(teacher?.id) { mutableStateOf(teacher?.note.orEmpty()) }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (teacher == null) "Новый учитель" else "Учитель") },
         text = {

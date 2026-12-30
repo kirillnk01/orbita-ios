@@ -51,14 +51,14 @@ class ScheduleViewModel(private val graph: AppGraph) : ViewModel() {
 
     val week: StateFlow<List<Lesson>> = _anchor
         .flatMapLatest { graph.diary.weekFlow(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val lessons: StateFlow<List<Lesson>> = selectedDate
         .flatMapLatest { graph.diary.lessonFlow(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val bells: StateFlow<List<BellTime>> = graph.diary.bells()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** CSV закреплённых предметов из DataStore. Меняется без перезагрузки дня. */
     val pinned: StateFlow<String> = graph.settings.settings
@@ -89,6 +89,8 @@ class ScheduleViewModel(private val graph: AppGraph) : ViewModel() {
     private val _nextHomework = MutableStateFlow<Map<String, String>>(emptyMap())
     val nextHomework: StateFlow<Map<String, String>> = _nextHomework.asStateFlow()
     private var nextHomeworkJob: Job? = null
+    private var lastHomeworkKey: String? = null
+    private var weekLoadStarted = false
 
     /**
      * Подгружает «ДЗ к следующему уроку» точечными запросами `diaryday`.
@@ -96,6 +98,10 @@ class ScheduleViewModel(private val graph: AppGraph) : ViewModel() {
      * Нужен только как фолбэк, когда `HOMEWORK` урока пуст.
      */
     fun loadNextHomework(lessons: List<Lesson>, week: List<Lesson>) {
+        val key = lessons.joinToString(",") { it.id }
+        // Возврат на вкладку не должен заново дёргать сеть за тем же днём.
+        if (key == lastHomeworkKey) return
+        lastHomeworkKey = key
         nextHomeworkJob?.cancel()
         val pending = lessons.filter { it.homework.isBlank() }
         if (pending.isEmpty()) {
@@ -135,6 +141,8 @@ class ScheduleViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun loadWeek() {
+        if (weekLoadStarted) return
+        weekLoadStarted = true
         val current = DateTools.parseDate(selectedDate.value) ?: DateTools.today()
         val monday = current.minusDays((current.dayOfWeek.ordinal + 1 - 1).toLong())
         viewModelScope.launch {
@@ -941,7 +949,7 @@ class GradesViewModel(private val graph: AppGraph) : ViewModel() {
             selectedPeriod = effectivePeriod,
             periodLabel = effectivePeriod?.displayName() ?: "весь год",
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GradesUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, GradesUiState())
 
     fun setFilter(value: Int) {
         filter.value = value
@@ -1352,14 +1360,18 @@ class MoreViewModel(private val graph: AppGraph) : ViewModel() {
     val history = graph.notes.history()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun loadCounts() {
+    private var countsLoaded = false
+
+    fun loadCounts(force: Boolean = false) {
+        if (countsLoaded && !force) return
+        countsLoaded = true
         viewModelScope.launch { _counts.value = graph.notes.counts() }
     }
 
     fun clearCache(onDone: (String) -> Unit) {
         viewModelScope.launch {
             graph.notes.clearAccountData()
-            loadCounts()
+            loadCounts(force = true)
             onDone("Кэш очищен")
         }
     }

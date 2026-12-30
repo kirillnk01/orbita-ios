@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,7 +91,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import ru.csho.diary.platform.platformReadFile
@@ -103,6 +107,7 @@ import ru.csho.diary.ui.theme.LocalAppIconDark
 import ru.csho.diary.ui.theme.LocalNewGradeBorders
 import ru.csho.diary.ui.theme.LocalWallpaper
 import ru.csho.diary.ui.theme.MorphPolygonShape
+import ru.csho.diary.ui.theme.PopupScale
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.pill
 
@@ -252,7 +257,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = Spacing.screen, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -274,7 +279,7 @@ fun SectionHeader(
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     onLongClick: (() -> Unit)? = null,
     border: BorderStroke? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
@@ -284,16 +289,11 @@ fun AppCard(
     // обводок и теней — карточка выделяется только тоном поверхности.
     // Исключение — акцентная рамка для карточек с новыми оценками.
     val shape = MaterialTheme.shapes.extraLarge
-    val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    // В тёмной теме карточка чуть светлее фона, с тонкой обводкой и лёгкой тенью.
-    val effectiveBorder = border ?: if (darkSurface) {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
-    } else {
-        null
-    }
+    // Плоская тональная поверхность и тонкая обводка: без тени, чтобы не
+    // нагружать GPU на слабых устройствах.
+    val effectiveBorder = border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val base = modifier
-        .then(if (darkSurface) Modifier.shadow(2.dp, shape, clip = false) else Modifier)
         .clip(shape)
         .background(container)
         .then(
@@ -530,31 +530,39 @@ fun NewGradeColorPicker(
         NewGradeColorOptions.forEach { argb ->
             val isSelected = selected == argb
             val swatch = Color(argb)
+            // Внешняя зона нажатия 48 dp, сам цветной кружок остаётся 36 dp.
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(swatch)
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(
-                                BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-                                CircleShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onSelect(argb) },
+                    .clickable(onClickLabel = "Выбрать цвет") { onSelect(argb) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isSelected) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = if (swatch.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(
+                                    BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+                                    CircleShape,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = if (swatch.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
@@ -920,6 +928,42 @@ fun PillButton(
     }
 }
 
+
+/** Диалог с тем же масштабом интерфейса, что выбран в «Оформлении». */
+@Composable
+fun AppAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+    shape: Shape = AlertDialogDefaults.shape,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    properties: DialogProperties = DialogProperties(),
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { PopupScale { confirmButton() } },
+        modifier = modifier,
+        dismissButton = dismissButton?.let { slot -> { PopupScale { slot() } } },
+        icon = icon?.let { slot -> { PopupScale { slot() } } },
+        title = title?.let { slot -> { PopupScale { slot() } } },
+        text = text?.let { slot -> { PopupScale { slot() } } },
+        shape = shape,
+        containerColor = containerColor,
+        iconContentColor = iconContentColor,
+        titleContentColor = titleContentColor,
+        textContentColor = textContentColor,
+        tonalElevation = tonalElevation,
+        properties = properties,
+    )
+}
 
 /** Цвет среднего балла по единой шкале оценок (учитывает светлую/тёмную тему). */
 @Composable

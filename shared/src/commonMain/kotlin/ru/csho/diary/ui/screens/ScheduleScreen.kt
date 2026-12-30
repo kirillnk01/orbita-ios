@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -251,7 +251,7 @@ fun ScheduleScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = Spacing.screen, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -271,10 +271,10 @@ fun ScheduleScreen(
 
             if (bells.isNotEmpty()) {
                 LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.screen),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(bells, key = { it.number }) { bell ->
+                    items(bells, key = { it.number }, contentType = { "bell" }) { bell ->
                         SmallBell(bell)
                     }
                 }
@@ -290,7 +290,7 @@ fun ScheduleScreen(
                 )
             } else {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.screen),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     lessons.forEachIndexed { index, lesson ->
@@ -313,7 +313,7 @@ fun ScheduleScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = Spacing.screen),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 HeaderAction(
@@ -324,7 +324,7 @@ fun ScheduleScreen(
                 )
                 HeaderAction(
                     icon = Icons.Rounded.NotificationsActive,
-                    label = "Напомнить",
+                    label = "Напоминания",
                     modifier = Modifier.weight(1f),
                     onClick = { navigate("notifications") },
                 )
@@ -504,20 +504,17 @@ private fun LessonTimelineCard(
                                 },
                             )
                         }
-                        HomeworkSection(
-                            "Домашнее задание на следующий урок",
-                            next.ifEmpty { "Пока ничего не задано" },
-                            muted = next.isBlank(),
-                            maxLines = Int.MAX_VALUE,
-                            onCopy = if (next.isNotBlank()) {
-                                {
+                        if (next.isNotBlank()) {
+                            HomeworkSection(
+                                "Домашнее задание на следующий урок",
+                                next,
+                                maxLines = Int.MAX_VALUE,
+                                onCopy = {
                                     clipboard.setText(AnnotatedString(next))
                                     platformToast("Домашнее задание скопировано")
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                                },
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -594,7 +591,7 @@ private fun AddLessonDialog(
     var end by remember { mutableStateOf("") }
     var homework by remember { mutableStateOf("") }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Свой урок") },
         text = {

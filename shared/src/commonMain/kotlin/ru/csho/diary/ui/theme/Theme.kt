@@ -19,6 +19,27 @@ import androidx.compose.ui.unit.dp
 import ru.csho.diary.domain.model.AppSettings
 
 val LocalWallpaper = staticCompositionLocalOf { WallpaperStyle() }
+
+/** Базовый системный масштаб и выбранный масштаб интерфейса. */
+val LocalBaseDensity = staticCompositionLocalOf { Density(1f) }
+val LocalUiScale = staticCompositionLocalOf { 1f }
+
+/**
+ * Применяет выбранный масштаб интерфейса внутри всплывающих окон.
+ * Диалоги, шторки и меню создают своё окно и не наследуют LocalDensity темы.
+ */
+@Composable
+fun PopupScale(content: @Composable () -> Unit) {
+    val scale = LocalUiScale.current
+    val base = LocalBaseDensity.current
+    // В крупном режиме текст внутри окон растёт чуть сильнее самих элементов.
+    val fontBoost = if (scale > 1f) 1.1f else 1f
+    CompositionLocalProvider(
+        LocalDensity provides Density(base.density * scale, base.fontScale * fontBoost),
+        content = content,
+    )
+}
+
 val LocalCorner = compositionLocalOf { 28.dp }
 val LocalGradeShape = staticCompositionLocalOf<Shape> { WaveShape(petals = 8, amp = 0.10) }
 
@@ -78,6 +99,8 @@ fun CshoTheme(
     val baseDensity = LocalDensity.current
     val scale = uiScaleFactor(settings.uiScale)
     CompositionLocalProvider(
+        LocalBaseDensity provides baseDensity,
+        LocalUiScale provides scale,
         LocalDensity provides Density(baseDensity.density * scale, baseDensity.fontScale),
         LocalWallpaper provides WallpaperStyle(
             uri = settings.wallpaperUri,

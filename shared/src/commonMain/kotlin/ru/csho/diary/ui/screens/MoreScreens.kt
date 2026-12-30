@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
@@ -63,7 +66,7 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -357,7 +360,7 @@ fun MoreScreen(
                 SettingsRow(
                     icon = Icons.Rounded.Backup,
                     title = "Резервная копия",
-                    subtitle = "Экспорт и импорт JSON",
+                    subtitle = "Сохранение и перенос данных",
                     onClick = { navigate("backup") },
                     grouped = true,
                 )
@@ -365,7 +368,7 @@ fun MoreScreen(
                 SettingsRow(
                     icon = Icons.Rounded.Build,
                     title = "Диагностика",
-                    subtitle = "Сеть, сервер и последние запросы",
+                    subtitle = "Проверка подключения",
                     onClick = { navigate("diagnostics") },
                     grouped = true,
                 )
@@ -411,7 +414,7 @@ fun MoreScreen(
                         KeyValueRow(label, value.toString())
                     }
                     Text(
-                        "Все данные хранятся локально в Room и DataStore.",
+                        "Все данные хранятся только на этом устройстве.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -437,7 +440,7 @@ fun MoreScreen(
             Spacer(Modifier.height(120.dp))
         }
         if (periodSystemDialog) {
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = { periodSystemDialog = false },
                 title = { Text("Учебные периоды") },
                 text = {
@@ -764,7 +767,7 @@ private fun SettingsRow(
 
 @Composable
 private fun SettingsHeader(title: String, subtitle: String) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.padding(horizontal = Spacing.screen, vertical = 12.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
             subtitle,
@@ -956,7 +959,7 @@ fun SettingsScreen(
             )
         }
         if (periodSystemDialog) {
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = { periodSystemDialog = false },
                 title = { Text("Учебные периоды") },
                 text = {
@@ -992,6 +995,7 @@ fun SettingsScreen(
 @Composable
 fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (String) -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    var advanced by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -1001,28 +1005,20 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
             .verticalScroll(rememberScrollState()),
     ) {
         ScreenTopBar("Оформление", navigateBack)
-        SettingsHeader("Material You", "Цвета подстраиваются под обои и системную тему.")
+        SettingsHeader("Оформление", "Тема, цвета, шрифт, иконка и настройки оценок.")
 
+        SectionHeader(title = "Крупный шрифт")
         AppCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.screen),
         ) {
             ToggleRow(
-                "Динамические цвета",
-                "Использовать палитру Android 12+",
-                settings.dynamicColor,
-                { value -> vm.update { it.setDynamicColor(value) } },
-                Icons.Rounded.DarkMode,
-                inCard = true,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            ToggleRow(
-                "AMOLED-чёрный",
-                "Чистый чёрный фон в тёмной теме",
-                settings.amoled,
-                { value -> vm.update { it.setAmoled(value) } },
-                Icons.Rounded.DarkMode,
+                "Крупный шрифт",
+                "Увеличить текст и элементы интерфейса",
+                settings.uiScale == 2,
+                { enabled -> vm.update { it.setUiScale(if (enabled) 2 else 1) } },
+                Icons.Rounded.AutoAwesome,
                 inCard = true,
             )
         }
@@ -1048,6 +1044,67 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
                     },
                 )
             }
+        }
+
+        SectionHeader(title = "Цвета системы")
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+        ) {
+            ToggleRow(
+                "Динамические цвета",
+                "Использовать палитру Android 12+",
+                settings.dynamicColor,
+                { value -> vm.update { it.setDynamicColor(value) } },
+                Icons.Rounded.DarkMode,
+                inCard = true,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            ToggleRow(
+                "AMOLED-чёрный",
+                "Чистый чёрный фон в тёмной теме",
+                settings.amoled,
+                { value -> vm.update { it.setAmoled(value) } },
+                Icons.Rounded.DarkMode,
+                inCard = true,
+            )
+        }
+
+        SectionHeader(title = "Палитра")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screen),
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                accentPresets.forEach { preset ->
+                    AccentSwatch(
+                        preset = preset,
+                        selected = Palettes.forSeed(settings.accentSeed).id ==
+                            Palettes.forSeed(preset.seed.toArgb()).id,
+                        onClick = {
+                            vm.update {
+                                it.setAccent(preset.seed.toArgb())
+                                it.setDynamicColor(false)
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s))
+            Text(
+                if (settings.dynamicColor) {
+                    "Сейчас активна динамическая палитра Android 12+. Выбор цвета отключит её и применит выбранные оттенки."
+                } else {
+                    "Палитра применяется ко всем экранам и сохраняется на устройстве."
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SectionHeader(title = "Иконка приложения")
@@ -1079,64 +1136,6 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
             modifier = Modifier.padding(horizontal = Spacing.screen),
         )
 
-        SectionHeader(title = "Акцентный цвет")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen),
-        ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
-                accentPresets.forEach { preset ->
-                    AccentSwatch(
-                        preset = preset,
-                        selected = Palettes.forSeed(settings.accentSeed).id ==
-                            Palettes.forSeed(preset.seed.toArgb()).id,
-                        onClick = {
-                            vm.update {
-                                it.setAccent(preset.seed.toArgb())
-                                // Ручной пресет имеет смысл только без системной палитры.
-                                it.setDynamicColor(false)
-                            }
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.s))
-            Text(
-                if (settings.dynamicColor) {
-                    "Сейчас активна динамическая палитра Android 12+. Выбор пресета отключит её и применит выбранные цвета."
-                } else {
-                    "Палитра применяется ко всем экранам и сохраняется на устройстве."
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        SectionHeader(title = "Шрифт")
-        ChoiceChips(
-            options = listOf(0 to "Обычный", 1 to "Serif", 2 to "Моно", 3 to "Комфорт"),
-            selected = settings.fontStyle,
-            onSelect = { value -> vm.update { it.setFont(value) } },
-        )
-
-        SectionHeader(title = "Масштаб")
-        ChoiceChips(
-            options = listOf(0 to "Мелкий", 1 to "Обычный", 2 to "Крупный"),
-            selected = settings.uiScale,
-            onSelect = { value -> vm.update { it.setUiScale(value) } },
-        )
-
-        SectionHeader(title = "Форма элементов")
-        ChoiceChips(
-            options = listOf(0 to "Строгая", 1 to "Мягкая", 2 to "Круглая", 3 to "Пузырь"),
-            selected = settings.cornerStyle,
-            onSelect = { value -> vm.update { it.setCorners(value) } },
-        )
-
         SectionHeader(title = "Оценки")
         SettingsRow(
             icon = Icons.Rounded.Style,
@@ -1145,7 +1144,48 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
             onClick = { navigate("grade_settings") },
         )
 
-        SectionHeader(title = "Средние по периодам")
+        // Тонкие настройки спрятаны под один спойлер.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { advanced = !advanced }
+                .padding(horizontal = Spacing.screen, vertical = Spacing.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Дополнительно",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Шрифт, форма элементов, средние по периодам, обои, панель и подсказки",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                if (advanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (advanced) "Свернуть" else "Развернуть",
+            )
+        }
+
+        if (advanced) {
+            SectionHeader(title = "Шрифт")
+            ChoiceChips(
+                options = listOf(0 to "Обычный", 1 to "С засечками", 2 to "Моноширинный", 3 to "Свободный"),
+                selected = settings.fontStyle,
+                onSelect = { value -> vm.update { it.setFont(value) } },
+            )
+
+            SectionHeader(title = "Форма элементов")
+            ChoiceChips(
+                options = listOf(0 to "Строгая", 1 to "Мягкая", 2 to "Круглая", 3 to "Пузырь"),
+                selected = settings.cornerStyle,
+                onSelect = { value -> vm.update { it.setCorners(value) } },
+            )
+
+            SectionHeader(title = "Средние по периодам")
         ToggleRow(
             "Средние по четвертям",
             "Показывать средний балл по четвертям и полугодиям",
@@ -1215,7 +1255,7 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
 
         SectionHeader(title = "Нижняя панель")
         ChoiceChips(
-            options = listOf(0 to "С подписями", 2 to "Без подписей"),
+            options = listOf(0 to "С подписью активной вкладки", 2 to "Только значки"),
             selected = settings.navStyle,
             onSelect = { value -> vm.update { it.setNavStyle(value) } },
         )
@@ -1228,13 +1268,14 @@ fun AppearanceScreen(vm: AppViewModel, navigateBack: () -> Unit, navigate: (Stri
             { value -> vm.update { it.setTutorialDisabled(!value) } },
             Icons.Rounded.Refresh,
         )
-        PillButton(
-            onClick = { vm.update { it.resetTutorials() } },
-            modifier = Modifier.padding(horizontal = Spacing.screen),
-        ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Сбросить и пройти обучение заново")
+            PillButton(
+                onClick = { vm.update { it.resetTutorials() } },
+                modifier = Modifier.padding(horizontal = Spacing.screen),
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Сбросить и пройти обучение заново")
+            }
         }
         Spacer(Modifier.height(Spacing.xxl))
     }
@@ -1731,7 +1772,7 @@ fun SecurityScreen(vm: AppViewModel, navigateBack: () -> Unit) {
         )
     }
     if (removeDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { removeDialog = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
             title = { Text("Удалить PIN?") },
@@ -1758,7 +1799,7 @@ private fun PinDialog(title: String, onDismiss: () -> Unit, onSave: (String) -> 
     var confirm by remember { mutableStateOf("") }
     val valid = pin.length == 4 && pin == confirm
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -2345,7 +2386,7 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
     }
 
     if (confirmWipe) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmWipe = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
             title = { Text("Удалить всё?") },
@@ -2366,7 +2407,7 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
     }
 
     if (confirmClear) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Очистить кэш?") },
             text = { Text("При следующем обновлении данные загрузятся заново.") },
@@ -2381,7 +2422,7 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
     }
 
     if (confirmDelete && account != null) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
             title = { Text("Удалить профиль?") },
@@ -2403,7 +2444,7 @@ fun DataScreen(vm: AppViewModel, more: MoreViewModel, navigate: (String) -> Unit
 
     if (parentDialog) {
         account?.let { acc ->
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = { parentDialog = false },
                 title = { Text("Имя родителя") },
                 text = {

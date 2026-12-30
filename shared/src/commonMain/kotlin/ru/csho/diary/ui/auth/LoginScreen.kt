@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +43,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,7 +89,7 @@ fun LoginScreen(vm: AppViewModel) {
 
     var token by remember { mutableStateOf("") }
     var showToken by remember { mutableStateOf(false) }
-    var showTokenInput by remember { mutableStateOf(false) }
+    var showDev by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var serverDemoLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -247,7 +248,7 @@ fun LoginScreen(vm: AppViewModel) {
         }
 
         Spacer(Modifier.height(Spacing.s))
-        PillButton(
+        OutlinedButton(
             onClick = ::loginLocalDemo,
             enabled = !loading,
             shape = CircleShape,
@@ -273,21 +274,15 @@ fun LoginScreen(vm: AppViewModel) {
         )
 
         Spacer(Modifier.height(Spacing.m))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            TextButton(onClick = { showTokenInput = !showTokenInput }) {
-                Text(if (showTokenInput) "Скрыть ввод токена" else "Ввести токен вручную")
-            }
-            TextButton(onClick = ::loginServerDemo, enabled = !serverDemoLoading) {
-                Text(if (serverDemoLoading) "Проверяем…" else "Демо-доступ (сервер)")
-            }
+        TextButton(onClick = { showDev = !showDev }) {
+            Text(if (showDev) "Скрыть раздел для разработчиков" else "Для разработчиков")
         }
 
-        AnimatedVisibility(visible = showTokenInput) {
+        AnimatedVisibility(visible = showDev) {
             Column {
+                TextButton(onClick = ::loginServerDemo, enabled = !serverDemoLoading) {
+                    Text(if (serverDemoLoading) "Проверяем…" else "Демо-доступ (сервер)")
+                }
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     Text("Ручной ввод токена", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(Spacing.xs))
@@ -359,7 +354,7 @@ fun LoginScreen(vm: AppViewModel) {
     }
 
     demoOffer?.let { message ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { demoOffer = null },
             title = { Text("Сервер недоступен") },
             text = {

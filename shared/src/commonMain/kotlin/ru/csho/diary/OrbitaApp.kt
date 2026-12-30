@@ -24,7 +24,7 @@ import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -180,7 +180,7 @@ private fun AppRoot(
 
     val showBatteryDialog = false
     if (showBatteryDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { vm.dismissBatteryPrompt() },
             title = { Text("Фоновая работа") },
             text = { Text("Фоновые уведомления") },
@@ -420,12 +420,7 @@ private fun AppRoot(
                                 UpdateScreen(updater = updater, navigateBack = ::goBack)
                             }
                             composable<Route.Settings> {
-                                SettingsScreen(
-                                    vm = vm,
-                                    navigate = ::navigate,
-                                    navigateBack = ::goBack,
-                                    updater = updater,
-                                )
+                                AppearanceScreen(vm = vm, navigateBack = ::goBack, navigate = ::navigate)
                             }
                             composable<Route.Privacy> {
                                 PrivacyPolicyScreen(navigateBack = ::goBack)

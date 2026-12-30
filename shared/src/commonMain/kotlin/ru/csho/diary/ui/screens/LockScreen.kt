@@ -1,7 +1,9 @@
 package ru.csho.diary.ui.screens
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,13 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backspace
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ru.csho.diary.platform.LocalPlatformContext as LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +67,21 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var resetDialog by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
+    val intro = remember { Animatable(0f) }
+    val errorAlpha by animateFloatAsState(
+        targetValue = if (error != null) 1f else 0f,
+        animationSpec = tween(160),
+        label = "lockErrorAlpha",
+    )
+    val logoScale by animateFloatAsState(
+        targetValue = if (error != null) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
+        label = "lockLogoScale",
+    )
+
+    LaunchedEffect(Unit) {
+        intro.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 260f))
+    }
 
     fun submit(value: String) {
         scope.launch {
@@ -97,12 +118,21 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 24.dp),
+                .padding(horizontal = 32.dp, vertical = 24.dp)
+                .graphicsLayer {
+                    alpha = intro.value.coerceIn(0f, 1f)
+                    translationY = (1f - intro.value) * 28.dp.toPx()
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             // Иконка приложения и крупное имя (для родителя — имя родителя).
-            Box {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    scaleX = logoScale
+                    scaleY = logoScale
+                },
+            ) {
                 AppLogo(size = 104.dp)
                 Box(
                     modifier = Modifier
@@ -141,7 +171,9 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
             )
             Spacer(Modifier.height(Spacing.xl))
             Row(
-                modifier = Modifier.offset(x = (shake.value * 12).dp),
+                modifier = Modifier
+                    .offset(x = (shake.value * 12).dp)
+                    .semantics { contentDescription = "Введено ${pin.length} из 4 цифр" },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 repeat(4) { index ->
@@ -168,6 +200,7 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
                 error ?: " ",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.graphicsLayer { alpha = errorAlpha },
             )
             Spacer(Modifier.height(Spacing.m))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -204,14 +237,7 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            if (settings.biometric) {
-                TextButton(onClick = ::biometric) {
-                    Icon(Icons.Rounded.Fingerprint, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Войти по отпечатку")
-                }
-            }
+            Spacer(Modifier.height(14.dp))
             TextButton(onClick = { resetDialog = true }) {
                 Text("Забыли PIN?", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -219,7 +245,7 @@ fun LockScreen(vm: AppViewModel, onUnlocked: () -> Unit) {
     }
 
     if (resetDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { resetDialog = false },
             icon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
             title = { Text("Сброс PIN-кода") },

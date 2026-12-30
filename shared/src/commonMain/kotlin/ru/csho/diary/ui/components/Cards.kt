@@ -194,12 +194,12 @@ fun HomeworkSection(
             )
             if (onCopy != null) {
                 Spacer(Modifier.width(4.dp))
-                IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Rounded.ContentCopy,
                         contentDescription = "Копировать ДЗ",
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -439,16 +439,16 @@ fun SubjectCard(
             }
             if (onTogglePin != null) {
                 Spacer(Modifier.width(Spacing.xs))
-                IconButton(onClick = onTogglePin, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onTogglePin, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Rounded.PushPin,
                         contentDescription = if (pinned) "Открепить предмет" else "Закрепить предмет",
                         tint = if (pinned) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -470,6 +470,7 @@ fun SubjectCard(
                 itemsIndexed(
                     displayGrades,
                     key = { index, grade -> "${grade.id}_$index" },
+                    contentType = { _, _ -> "grade" },
                 ) { index, grade ->
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,

@@ -247,11 +247,10 @@ fun appColorScheme(seed: Int, dark: Boolean, amoled: Boolean = false): ColorSche
             onPrimaryContainer = lerp(Color.White, p.darkPrimary, 0.10f),
             secondary = p.secondary,
             onSecondary = lerp(Color.Black, p.secondary, 0.18f),
-            // Контейнер «3» в тёмной теме: тёмный фон и светлая цифра.
-            // Раньше контейнер был на 72% из акцента, а текст почти чёрным —
-            // на «Лесе» тройка сливалась с плашкой.
-            secondaryContainer = lerp(card, p.secondary, 0.42f),
-            onSecondaryContainer = lerp(Color.White, p.secondary, 0.12f),
+            // Тональный контейнер активной палитры: чистый оттенок primary,
+            // без грязно-коричневого подмеса от второго акцента.
+            secondaryContainer = lerp(card, p.darkPrimary, 0.30f),
+            onSecondaryContainer = lerp(Color.White, p.darkPrimary, 0.08f),
             tertiary = p.tertiary,
             onTertiary = lerp(Color.Black, p.tertiary, 0.18f),
             // «4» в тёмной теме: светлая плашка и тёмная цифра. Раньше
@@ -263,7 +262,7 @@ fun appColorScheme(seed: Int, dark: Boolean, amoled: Boolean = false): ColorSche
             surface = card,
             onSurface = onBg,
             surfaceVariant = if (amoled) Color(0xFF181818) else lerp(canvas, p.darkPrimary, 0.16f),
-            onSurfaceVariant = lerp(Color(0xFFC0B3D4), p.darkPrimary, 0.25f),
+            onSurfaceVariant = lerp(Color(0xFFE4DCF2), p.darkPrimary, 0.20f),
             surfaceContainerLowest = if (amoled) Color.Black else lerp(Color.Black, p.primary, 0.06f),
             surfaceContainerLow = card,
             surfaceContainer = if (amoled) Color(0xFF101010) else lerp(canvas, p.primary, 0.12f),
@@ -297,7 +296,7 @@ fun appColorScheme(seed: Int, dark: Boolean, amoled: Boolean = false): ColorSche
             surface = p.surface,
             onSurface = p.onSurface,
             surfaceVariant = p.surfaceVariant,
-            onSurfaceVariant = p.onSurface.copy(alpha = 0.68f),
+            onSurfaceVariant = lerp(p.onSurface, p.surface, 0.24f),
             // Как на светлом референсе: цветной фон и почти белые
             // карточки в оттенке палитры. Контраст держат только тона
             // поверхностей.

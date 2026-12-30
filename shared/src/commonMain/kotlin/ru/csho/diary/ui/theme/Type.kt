@@ -8,11 +8,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Типографика эталона Material 3 Expressive: крупные тяжёлые заголовки с
- * плотным трекингом (как «10:30 AM» и «Your Mix» на референсах), спокойный
- * основной текст и подписи в label.
- *
- * Настройка шрифта сохранена совместимой: она меняет только семейство,
- * не ломая базовую шкалу M3.
+ * плотным трекингом, спокойный основной текст и подписи в label.
+ * Цифры везде табличные (tnum), чтобы оценки и время не «прыгали».
  */
 fun appTypography(style: Int): Typography {
     val base = baseTypography()
@@ -33,63 +30,73 @@ private fun baseTypography(): Typography {
             lineHeight = 60.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = (-1.5).sp,
+            fontFeatureSettings = "tnum",
         ),
         displayMedium = base.displayMedium.copy(
             fontSize = 45.sp,
             lineHeight = 50.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = (-1.2).sp,
+            fontFeatureSettings = "tnum",
         ),
         displaySmall = base.displaySmall.copy(
             fontSize = 36.sp,
             lineHeight = 42.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.8).sp,
+            fontFeatureSettings = "tnum",
         ),
         headlineLarge = base.headlineLarge.copy(
             fontSize = 32.sp,
             lineHeight = 38.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.6).sp,
+            fontFeatureSettings = "tnum",
         ),
         headlineMedium = base.headlineMedium.copy(
             fontSize = 28.sp,
             lineHeight = 34.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp,
+            fontFeatureSettings = "tnum",
         ),
         headlineSmall = base.headlineSmall.copy(
             fontSize = 24.sp,
             lineHeight = 30.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.2).sp,
+            fontFeatureSettings = "tnum",
         ),
         titleLarge = base.titleLarge.copy(
             fontSize = 22.sp,
             lineHeight = 28.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.1).sp,
+            fontFeatureSettings = "tnum",
         ),
         titleMedium = base.titleMedium.copy(
             fontSize = 17.sp,
             lineHeight = 24.sp,
             fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum",
         ),
         titleSmall = base.titleSmall.copy(
             fontSize = 15.sp,
             lineHeight = 20.sp,
             fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum",
         ),
-        bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = base.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+        bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum"),
+        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
+        bodySmall = base.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp, fontFeatureSettings = "tnum"),
         labelLarge = base.labelLarge.copy(
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.sp,
+            fontFeatureSettings = "tnum",
         ),
-        labelMedium = base.labelMedium.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
-        labelSmall = base.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+        labelMedium = base.labelMedium.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp, fontFeatureSettings = "tnum"),
+        labelSmall = base.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp, fontFeatureSettings = "tnum"),
     )
 }
 
@@ -127,7 +134,6 @@ val MonoText = TextStyle(
 
 /**
  * Крупные цифры с референсов (таймеры, время урока, средний балл).
- * Нарочито тяжёлые и плотные, чтобы читались как «10:30» и «36.50».
  */
 val NumeralsDisplay = TextStyle(
     fontFamily = FontFamily.SansSerif,
@@ -135,6 +141,7 @@ val NumeralsDisplay = TextStyle(
     fontSize = 40.sp,
     lineHeight = 42.sp,
     letterSpacing = (-1.4).sp,
+    fontFeatureSettings = "tnum",
 )
 
 val NumeralsMedium = TextStyle(
@@ -143,4 +150,5 @@ val NumeralsMedium = TextStyle(
     fontSize = 26.sp,
     lineHeight = 28.sp,
     letterSpacing = (-0.8).sp,
+    fontFeatureSettings = "tnum",
 )

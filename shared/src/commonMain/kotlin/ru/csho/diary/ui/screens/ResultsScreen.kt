@@ -197,7 +197,7 @@ fun ResultsScreen(
                     label = { Text("Год") },
                 )
             }
-            items(periodsWithGrades, key = { it.sysGuid }) { period ->
+            items(periodsWithGrades, key = { it.sysGuid }, contentType = { "period" }) { period ->
                 BouncyFilterChip(
                     selected = selectedPeriod?.sysGuid == period.sysGuid,
                     onClick = { selectedKey = period.sysGuid },

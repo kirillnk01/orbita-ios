@@ -142,7 +142,18 @@ fun ReportCardGeneratorScreen(
     val style = ReportCardStyle.entries[styleOrdinal.coerceIn(0, ReportCardStyle.entries.lastIndex)]
 
     val options = remember(state.periods, mode) {
-        ReportCardBuilder.periodOptions(state.periods, mode)
+        val raw = ReportCardBuilder.periodOptions(state.periods, mode)
+        if (mode == ReportCardMode.QUARTER) {
+            // Чипы четвертей — строго 1, 2, 3, 4.
+            raw.sortedWith(
+                compareBy(
+                    { it.label.substringBefore(' ').toIntOrNull() ?: 99 },
+                    { it.dateBegin },
+                ),
+            )
+        } else {
+            raw
+        }
     }
     // По умолчанию — актуальный период с оценками (или последний с оценками).
     LaunchedEffect(options, state.all, mode) {
@@ -516,8 +527,8 @@ fun ReportCardGeneratorScreen(
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             GeneratorToggleRow(
-                title = "Защита от повторов",
-                subtitle = "Объединять одинаковые предметы в одну строку",
+                title = "Скрывать дубли предметов",
+                subtitle = "Объединяет похожие названия, например два варианта иностранного языка",
                 checked = antiRepeat,
                 onChange = { antiRepeat = it },
             )

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -161,7 +161,7 @@ fun DemoModeScreen(vm: AppViewModel, navigateBack: () -> Unit) {
     }
 
     if (resetConfirm) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { resetConfirm = false },
             title = { Text("Сбросить демо-данные?") },
             text = { Text("Расписание, оценки и домашние задания демо-профиля вернутся к исходным.") },
@@ -178,7 +178,7 @@ fun DemoModeScreen(vm: AppViewModel, navigateBack: () -> Unit) {
     }
 
     serverError?.let { message ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { serverError = null },
             title = { Text("Сервер недоступен") },
             text = {

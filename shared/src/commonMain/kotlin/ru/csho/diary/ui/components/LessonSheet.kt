@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.csho.diary.domain.model.Lesson
+import ru.csho.diary.ui.theme.PopupScale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +63,7 @@ fun LessonDetailSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        PopupScale {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -150,14 +152,6 @@ fun LessonDetailSheet(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-            } else {
-                HomeworkSection(
-                    "Домашнее задание на следующий урок",
-                    "Пока ничего не задано",
-                    muted = true,
-                    maxLines = Int.MAX_VALUE,
-                )
-                Spacer(Modifier.height(12.dp))
             }
 
             Spacer(Modifier.height(16.dp))
@@ -214,6 +208,7 @@ fun LessonDetailSheet(
                     )
                 }
             }
+        }
         }
     }
 }

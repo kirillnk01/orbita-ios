@@ -32,8 +32,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -98,6 +102,7 @@ import ru.csho.diary.ui.components.SectionHeader
 import ru.csho.diary.ui.components.SkeletonList
 import ru.csho.diary.ui.components.SubjectCard
 import ru.csho.diary.ui.theme.GradeColors
+import ru.csho.diary.ui.theme.PopupScale
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.ui.theme.pill
 import ru.csho.diary.ui.components.tutorialAnchor
@@ -260,15 +265,45 @@ fun GradesScreen(
                 actions = {
                     Box {
                         IconButton(onClick = { sortMenuOpen = true }) {
-                            Icon(Icons.Rounded.Sort, contentDescription = "Сортировка")
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Меню оценок")
                         }
                         DropdownMenu(
                             expanded = sortMenuOpen,
                             onDismissRequest = { sortMenuOpen = false },
                         ) {
+                            PopupScale {
+                            DropdownMenuItem(
+                                text = { Text("Поиск") },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                onClick = {
+                                    sortMenuOpen = false
+                                    navigate("search")
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Аналитика") },
+                                leadingIcon = { Icon(Icons.Rounded.AutoGraph, contentDescription = null) },
+                                onClick = {
+                                    sortMenuOpen = false
+                                    navigate("analytics")
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Генератор табеля") },
+                                leadingIcon = { Icon(Icons.Rounded.WorkspacePremium, contentDescription = null) },
+                                onClick = {
+                                    sortMenuOpen = false
+                                    navigate("report_generator")
+                                },
+                            )
                             sortOptions.forEach { option ->
                                 DropdownMenuItem(
-                                    text = { Text(option.second) },
+                                    text = {
+                                        Text(
+                                            if (option.first == 1) "Сортировка: по названию"
+                                            else "Сортировка: по новым",
+                                        )
+                                    },
                                     leadingIcon = if (subjectSort == option.first) {
                                         {
                                             Icon(
@@ -285,16 +320,8 @@ fun GradesScreen(
                                     },
                                 )
                             }
+                            }
                         }
-                    }
-                    IconButton(onClick = { navigate("report_card") }) {
-                        Icon(Icons.Rounded.Description, contentDescription = "Табель")
-                    }
-                    IconButton(onClick = { navigate("search") }) {
-                        Icon(Icons.Rounded.Search, contentDescription = "Поиск")
-                    }
-                    IconButton(onClick = { navigate("analytics") }) {
-                        Icon(Icons.Rounded.AutoGraph, contentDescription = "Аналитика")
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -379,6 +406,7 @@ fun GradesScreen(
                         itemsIndexed(
                             items = summaries,
                             key = { _, summary -> summary.subject.subjectGuid },
+                            contentType = { _, _ -> "subject" },
                         ) { index, summary ->
                             // Средний считаем ЛОКАЛЬНО только по оценкам,
                             // которые сейчас отрисованы в карточке.
@@ -507,6 +535,15 @@ fun PeriodSwitcher(
         add(PeriodKind.YEAR)
     }
     val group = groups.firstOrNull { it.kind == state.activeKind }
+    // Строгий порядок: 1, 2, 3, 4 — по номеру в названии периода.
+    val orderedGroupPeriods = remember(group?.periods) {
+        (group?.periods.orEmpty()).sortedWith(
+            compareBy(
+                { it.shortTitle().substringBefore(' ').toIntOrNull() ?: 99 },
+                { DateTools.parseDate(it.dateBegin)?.toEpochDays() ?: Long.MAX_VALUE },
+            ),
+        )
+    }
     val semesterMode = state.activeKind == PeriodKind.SEMESTER &&
         (group?.periods?.size ?: 0) in 1..3
 
@@ -540,14 +577,14 @@ fun PeriodSwitcher(
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.screen),
             ) {
-                group.periods.forEachIndexed { index, period ->
+                orderedGroupPeriods.forEachIndexed { index, period ->
                     val periodIndex = state.periods.indexOf(period)
                     SegmentedButton(
                         selected = state.periodIndex == periodIndex,
                         onClick = { onPeriod(periodIndex) },
                         shape = SegmentedButtonDefaults.itemShape(
                             index = index,
-                            count = group.periods.size,
+                            count = orderedGroupPeriods.size,
                         ),
                         label = {
                             Text(
@@ -570,7 +607,7 @@ fun PeriodSwitcher(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
                 itemsIndexed(
-                    group?.periods.orEmpty(),
+                    orderedGroupPeriods,
                     key = { index, period -> "${period.sysGuid}_$index" },
                 ) { _, period ->
                     val index = state.periods.indexOf(period)

@@ -315,7 +315,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardData())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DashboardData())
 
     fun refresh(silent: Boolean = false) {
         viewModelScope.launch {

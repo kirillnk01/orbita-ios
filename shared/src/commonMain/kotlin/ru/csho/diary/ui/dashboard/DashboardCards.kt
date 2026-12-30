@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -443,7 +444,7 @@ private fun HomeworkRow(lesson: Lesson, dayLabel: String, onOpen: () -> Unit) {
             onClick = {
                 clipboard.setText(AnnotatedString(lesson.homework))
             },
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 Icons.Rounded.ContentCopy,
@@ -520,7 +521,11 @@ fun RecentGradesWidget(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             contentPadding = PaddingValues(end = Spacing.xs),
         ) {
-            items(grades.take(10), key = { it.id }) { grade ->
+            items(
+                grades.take(10),
+                key = { it.id },
+                contentType = { "grade" },
+            ) { grade ->
                 Surface(
                     onClick = onOpen,
                     shape = MaterialTheme.shapes.medium,
@@ -532,12 +537,12 @@ fun RecentGradesWidget(
                     ) {
                         GradeChangeBadge(grade = grade, compact = false)
                         Spacer(Modifier.width(Spacing.s))
-                        Column(modifier = Modifier.width(128.dp)) {
+                        Column(modifier = Modifier.widthIn(min = 128.dp, max = 220.dp)) {
                             Text(
                                 grade.subject,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(

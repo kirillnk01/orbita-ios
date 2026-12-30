@@ -46,7 +46,7 @@ import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
+import ru.csho.diary.ui.components.AppAlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -594,7 +594,7 @@ fun DashboardScreen(
     }
 
     if (renameDialog && profileAccount != null) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { renameDialog = false },
             title = { Text(if (isParentProfile) "Имя родителя" else "Имя профиля") },
             text = {
@@ -771,7 +771,7 @@ private fun SubjectPickerDialog(
     }
     var selected by remember(tracked) { mutableStateOf(initial.toSet()) }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Мои предметы") },
         text = {
