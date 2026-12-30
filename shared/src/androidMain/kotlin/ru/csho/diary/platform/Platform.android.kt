@@ -46,5 +46,5 @@ actual fun platformNotifyGrades(id: Int, title: String, text: String): Boolean =
 }.getOrDefault(false)
 actual fun platformEncodePng(width: Int, height: Int, pixels: IntArray): ByteArray? =
     ru.csho.diary.core.PngCodec.encode(width, height, pixels)
-actual fun platformAppVersionName(): String = "40.09.05"
+actual fun platformAppVersionName(): String = "41.02.05"
 actual val platformIsDebug: Boolean = true

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Версия приложения, например 40.09.05"
+        description: "Версия приложения, например 41.02.05"
         required: true
-        default: "40.09.05"
+        default: "41.02.05"
   push:
     tags:
       - "v*-ios"
