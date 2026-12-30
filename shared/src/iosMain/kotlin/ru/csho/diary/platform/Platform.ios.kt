@@ -10,6 +10,7 @@ import platform.Foundation.*
 import platform.UIKit.UIApplication
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import ru.orbita.shared.platform.BiometricService
 import ru.orbita.shared.platform.FileService
 import ru.orbita.shared.platform.NotificationsService
 import ru.orbita.shared.platform.PhotoPickerService
@@ -38,15 +39,10 @@ actual fun platformOpenUrl(url: String) = openExternalUrl(url)
 actual fun platformToast(message: String) = Unit
 
 actual fun platformSetAppIcon(dark: Boolean) {
-    dispatch_async(dispatch_get_main_queue()) {
-        runCatching {
-            val app = UIApplication.sharedApplication
-            val target = if (dark) "AppIconDark" else null
-            if (app.alternateIconName != target) {
-                app.setAlternateIconName(target, completionHandler = { _ -> })
-            }
-        }
-    }
+    // Смена иконки выполняется в iOSApp.swift: в Kotlin/Native нет
+    // привязки UIApplication.setAlternateIconName.
+    val payload = if (dark) "AppIconDark" else "AppIconLight"
+    NSNotificationCenter.defaultCenter.postNotificationName("OrbitaSetAppIcon", payload)
 }
 
 actual fun platformShareFile(fileName: String, mimeType: String, bytes: ByteArray): Boolean =
