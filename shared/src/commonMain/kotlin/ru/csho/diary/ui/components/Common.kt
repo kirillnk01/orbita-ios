@@ -82,6 +82,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import kotlin.math.PI
+import kotlin.math.cos
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -973,8 +978,8 @@ fun averageGradeColor(average: Double): Color {
 }
 
 /**
- * Иконка «Орбиты»: раскрытая книга на волнистой подложке.
- * Светлый и тёмный варианты синхронизированы с иконкой на рабочем столе.
+ * Иконка «Орбиты»: книга на волнистой звезде.
+ * Светлый и тёмный варианты совпадают с иконкой приложения.
  */
 @Composable
 fun AppLogo(
@@ -984,47 +989,71 @@ fun AppLogo(
 ) {
     val dark = darkOverride ?: LocalAppIconDark.current
     val bg = if (dark) Color(0xFF1A1530) else Color(0xFFE9DFFF)
+    val badge = if (dark) Color(0xFF3D2A69) else Color(0xFFC7B0FF)
     val book = if (dark) Color(0xFFD8CCFF) else Color(0xFF3B1E6E)
-    val wave = if (dark) Color(0xFF7C6CF2) else Color(0xFF9C7BFF)
+    val spine = if (dark) Color(0xFFB9A8E8) else Color(0xFF2C1356)
+    val accent = if (dark) Color(0xFF432A78) else Color(0xFFD8CCFF)
     Canvas(
         modifier = modifier
             .size(size)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.28f)),
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.24f)),
     ) {
         val w = this.size.width
         val h = this.size.height
         drawRect(color = bg)
-        val wavePath = Path().apply {
-            moveTo(0f, h * 0.76f)
-            cubicTo(w * 0.20f, h * 0.62f, w * 0.36f, h * 0.92f, w * 0.56f, h * 0.78f)
-            cubicTo(w * 0.72f, h * 0.66f, w * 0.86f, h * 0.84f, w, h * 0.72f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
+        // Волнистая звезда-подложка: полярная кривая с восемью лепестками.
+        val badgePath = Path()
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val baseRadius = w * 0.305f
+        val amplitude = w * 0.052f
+        val steps = 96
+        for (i in 0..steps) {
+            val angle = (i.toDouble() / steps) * 2.0 * PI
+            val radius = baseRadius + amplitude * kotlin.math.cos(8.0 * angle).toFloat()
+            val x = cx + radius * kotlin.math.cos(angle).toFloat()
+            val y = cy + radius * kotlin.math.sin(angle).toFloat()
+            if (i == 0) badgePath.moveTo(x, y) else badgePath.lineTo(x, y)
         }
-        drawPath(wavePath, wave.copy(alpha = if (dark) 0.55f else 0.38f))
-        val leftPage = Path().apply {
-            moveTo(w * 0.50f, h * 0.32f)
-            cubicTo(w * 0.41f, h * 0.25f, w * 0.28f, h * 0.25f, w * 0.20f, h * 0.29f)
-            lineTo(w * 0.20f, h * 0.70f)
-            cubicTo(w * 0.28f, h * 0.66f, w * 0.41f, h * 0.67f, w * 0.50f, h * 0.74f)
-            close()
+        badgePath.close()
+        drawPath(badgePath, badge)
+        // Книга: скруглённый прямоугольник с более тёмным корешком.
+        val left = w * 0.30f
+        val top = h * 0.29f
+        val bookWidth = w * 0.40f
+        val bookHeight = h * 0.43f
+        val bookRadius = w * 0.06f
+        val bookPath = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = left,
+                    top = top,
+                    right = left + bookWidth,
+                    bottom = top + bookHeight,
+                    cornerRadius = CornerRadius(bookRadius, bookRadius),
+                ),
+            )
         }
-        val rightPage = Path().apply {
-            moveTo(w * 0.50f, h * 0.32f)
-            cubicTo(w * 0.59f, h * 0.25f, w * 0.72f, h * 0.25f, w * 0.80f, h * 0.29f)
-            lineTo(w * 0.80f, h * 0.70f)
-            cubicTo(w * 0.72f, h * 0.66f, w * 0.59f, h * 0.67f, w * 0.50f, h * 0.74f)
-            close()
+        drawPath(bookPath, book)
+        clipPath(bookPath) {
+            drawRect(
+                color = spine,
+                topLeft = Offset(left, top),
+                size = Size(w * 0.065f, bookHeight),
+            )
         }
-        drawPath(leftPage, book)
-        drawPath(rightPage, book)
-        drawLine(
-            color = bg.copy(alpha = 0.85f),
-            start = Offset(w * 0.50f, h * 0.32f),
-            end = Offset(w * 0.50f, h * 0.74f),
-            strokeWidth = w * 0.025f,
-            cap = StrokeCap.Round,
+        // Верхняя плашка-закладка и нижний срез страниц.
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(w * 0.438f, h * 0.345f),
+            size = Size(w * 0.15f, h * 0.034f),
+            cornerRadius = CornerRadius(w * 0.017f, w * 0.017f),
+        )
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(w * 0.335f, h * 0.665f),
+            size = Size(w * 0.33f, h * 0.03f),
+            cornerRadius = CornerRadius(w * 0.015f, w * 0.015f),
         )
     }
 }

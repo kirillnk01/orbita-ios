@@ -1,6 +1,5 @@
 package ru.csho.diary.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -29,9 +28,6 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
@@ -58,8 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,10 +72,7 @@ import ru.csho.diary.ui.components.SmallPill
 import ru.csho.diary.ui.theme.Spacing
 import ru.csho.diary.core.plusDays
 import ru.csho.diary.core.minusDays
-import ru.csho.diary.ui.components.encodeQuery
 import ru.csho.diary.ui.components.tutorialAnchor
-import ru.csho.diary.platform.platformOpenUrl
-import ru.csho.diary.platform.platformToast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -394,8 +385,6 @@ private fun LessonTimelineCard(
     nextHomework: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember(lesson.id) { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
     val today = lesson.previousHomework.trim().takeIf { it.isNotEmpty() }
     // `HOMEWORK` этого урока — задание к следующему уроку. Если портал
     // его ещё не заполнил, подстрахуемся значением `HOMEWORK_PREVIOUS`
@@ -403,7 +392,7 @@ private fun LessonTimelineCard(
     val next = lesson.homework.trim().ifEmpty { nextHomework?.trim().orEmpty() }
     AppCard(
         modifier = modifier.fillMaxWidth(),
-        onClick = { expanded = !expanded },
+        onClick = onOpen,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(
@@ -416,14 +405,6 @@ private fun LessonTimelineCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (lesson.timeRange.isNotBlank()) {
-                    Text(
-                        lesson.timeRange,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -466,10 +447,23 @@ private fun LessonTimelineCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    today?.let {
+                        HomeworkSection(
+                            "Домашнее задание на сегодня",
+                            it,
+                            bold = true,
+                        )
+                    }
+                    if (next.isNotBlank()) {
+                        HomeworkSection(
+                            "Домашнее задание на следующий урок",
+                            next,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (lesson.isCustom) {
                         SmallPill(
                             "своё",
@@ -479,76 +473,11 @@ private fun LessonTimelineCard(
                     }
                     Spacer(Modifier.weight(1f))
                     Icon(
-                        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (expanded) "Свернуть" else "Раскрыть задание",
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = "Открыть урок",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .size(20.dp),
+                        modifier = Modifier.size(20.dp),
                     )
-                }
-                AnimatedVisibility(visible = expanded) {
-                    Column(
-                        modifier = Modifier.padding(top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        today?.let {
-                            HomeworkSection(
-                                "Домашнее задание на сегодня",
-                                it,
-                                bold = true,
-                                maxLines = Int.MAX_VALUE,
-                                onCopy = {
-                                    clipboard.setText(AnnotatedString(it))
-                                    platformToast("Домашнее задание скопировано")
-                                },
-                            )
-                        }
-                        if (next.isNotBlank()) {
-                            HomeworkSection(
-                                "Домашнее задание на следующий урок",
-                                next,
-                                maxLines = Int.MAX_VALUE,
-                                onCopy = {
-                                    clipboard.setText(AnnotatedString(next))
-                                    platformToast("Домашнее задание скопировано")
-                                },
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            if (lesson.topic.isNotBlank()) {
-                                TextButton(
-                                    onClick = {
-                                        platformOpenUrl(
-                                            "https://www.google.com/search?q=" +
-                                                encodeQuery("${lesson.subject} ${lesson.topic}".trim()),
-                                        )
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Search,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Найти тему в Google", maxLines = 1)
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = onOpen) {
-                                Icon(
-                                    Icons.Rounded.EditNote,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Заметка")
-                            }
-                        }
-                    }
                 }
             }
         }
